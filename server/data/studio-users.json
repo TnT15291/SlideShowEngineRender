@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "users": [
+    {
+      "id": "291a6103-a993-4507-aee2-00eb24efd8b6",
+      "username": "tester",
+      "passwordHash": "scrypt$0d8e38745363d67bf343e545ab8da760$5d1da2a83bd08cb0df378d2e3a3fe8f2285a53c6189d7758f56231d0dc2c0b3a33f1dfa52859e521186be400d6d035cf1187f28759f23879fd487ac4c1a1fe64",
+      "createdAt": "2026-12-15T15:04:52.024Z",
+      "plan": {
+        "type": "per_video",
+        "creditsRemaining": 1000
+      }
+    }
+  ]
+}
