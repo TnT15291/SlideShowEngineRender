@@ -246,23 +246,62 @@ function buildHorizontalFilmRollFilter(
 /** A clean editorial ribbon: photos touch edge-to-edge with only a hairline gap.
  * The first image also supplies the full-frame hero backdrop, so a vertical strip can
  * sit left/centre/right while the couple remains visible in the unused space. */
+export type PhotoStripParams = {
+  position: "left" | "center" | "right";
+  align: "top" | "center" | "bottom";
+  /** ffmpeg colour (0xrrggbb) of the mat and the hairline gaps. */
+  mat: string;
+  /** ffmpeg colour of a flat wall behind the strip; undefined = the blurred first photo. */
+  background?: string;
+  size: number;
+  /** Degrees; 0 = level. */
+  tilt: number;
+};
+
+/** What a recipe may tell a photo strip (held to EFFECT_PARAMS by the recipe lint).
+ *  Every recipe used to get the same cream strip at the same size on the same blurred
+ *  hero, so two recipes given the same photos rendered the same frame (SSIM 0.996).
+ *  Read leniently: a bad value falls back to the old look rather than failing a render. */
+export function photoStripParams(step: Pick<RenderSlideStep, "rendererParams">): PhotoStripParams {
+  const raw = step.rendererParams || {};
+  const hex = (value: unknown) =>
+    typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? `0x${value.slice(1).toLowerCase()}` : undefined;
+  const num = (value: unknown, min: number, max: number, fallback: number) =>
+    typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+  const position = raw.position === "left" || raw.position === "right" ? raw.position : "center";
+  const align = raw.align === "top" || raw.align === "bottom" ? raw.align : "center";
+  return {
+    position,
+    align,
+    mat: hex(raw.mat) ?? "0xf7f2e8",
+    background: hex(raw.background),
+    size: num(raw.size, 0.6, 1, 1),
+    tilt: num(raw.tilt, -6, 6, 0),
+  };
+}
+
 function buildPhotoStripFilter(step: RenderSlideStep): string {
   const { width: w, height: h, fps, duration } = step;
   const vertical = step.effect === "photo_strip_up";
+  const strip = photoStripParams(step);
   const gap = 4;
-  const cellW = vertical ? Math.round(w * 0.31) : Math.round(w * 0.32);
-  const cellH = vertical ? Math.round(h * 0.42) : Math.round(h * 0.64);
-  const stripColor = "0xf7f2e8";
+  const cellW = Math.round(w * (vertical ? 0.31 : 0.32) * strip.size);
+  const cellH = Math.round(h * (vertical ? 0.42 : 0.64) * strip.size);
+  const stripColor = strip.mat;
   // The outer mat: photos still touch edge-to-edge with just the hairline `gap`
   // between them (the "clean ribbon" look), but the assembled strip as a whole
   // now sits inside one visible frame instead of floating borderless.
   const border = Math.max(10, Math.round(Math.min(cellW, cellH) * 0.03));
   const filters: string[] = [];
 
+  // A wall colour paints over the scaled first photo instead of blurring it, so the
+  // backdrop keeps exactly the old stream's timing.
+  const backdrop = strip.background
+    ? `drawbox=x=0:y=0:w=iw:h=ih:color=${strip.background}@1:t=fill`
+    : `gblur=sigma=10,eq=brightness=-0.12:contrast=0.94:saturation=0.82`;
   filters.push(
     `[0:v]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},` +
-      `gblur=sigma=10,eq=brightness=-0.12:contrast=0.94:saturation=0.82,` +
-      `setsar=1,fps=${fps},format=yuv420p[bg]`
+      `${backdrop},setsar=1,fps=${fps},format=yuv420p[bg]`
   );
   for (let i = 0; i < step.inputs.length; i++) {
     filters.push(
@@ -273,10 +312,19 @@ function buildPhotoStripFilter(step: RenderSlideStep): string {
   }
   const stackInputs = step.inputs.map((_, i) => `[ps${i}]`).join("");
   filters.push(`${stackInputs}${vertical ? "vstack" : "hstack"}=inputs=${step.inputs.length}[strip]`);
-  filters.push(`[strip]pad=iw+${border * 2}:ih+${border * 2}:${border}:${border}:color=${stripColor}[stripframed]`);
+  if (strip.tilt) {
+    // A pasted-in strip: rotate the framed strip on a transparent canvas.
+    const rad = ((strip.tilt * Math.PI) / 180).toFixed(5);
+    filters.push(
+      `[strip]pad=iw+${border * 2}:ih+${border * 2}:${border}:${border}:color=${stripColor},` +
+        `format=rgba,rotate=${rad}:ow=rotw(${rad}):oh=roth(${rad}):c=none[stripframed]`
+    );
+  } else {
+    filters.push(`[strip]pad=iw+${border * 2}:ih+${border * 2}:${border}:${border}:color=${stripColor}[stripframed]`);
+  }
 
   if (vertical) {
-    const position = String(step.rendererParams.position ?? "center");
+    const position = strip.position;
     const x = position === "left" ? Math.round(w * 0.06) : position === "right" ? `W-w-${Math.round(w * 0.06)}` : `(W-w)/2`;
     filters.push(
       `[bg][stripframed]overlay=x=${x}:y='(H-h)/2+(0.5-t/${duration.toFixed(4)})*H*0.58':shortest=1,` +
@@ -286,8 +334,10 @@ function buildPhotoStripFilter(step: RenderSlideStep): string {
     const progress = step.effect === "photo_strip_left"
       ? `(0.5-t/${duration.toFixed(4)})`
       : `(-0.5+t/${duration.toFixed(4)})`;
+    const margin = Math.round(h * 0.06);
+    const y = strip.align === "top" ? `${margin}` : strip.align === "bottom" ? `H-h-${margin}` : `(H-h)/2`;
     filters.push(
-      `[bg][stripframed]overlay=x='(W-w)/2+${progress}*W*0.62':y=(H-h)/2:shortest=1,` +
+      `[bg][stripframed]overlay=x='(W-w)/2+${progress}*W*0.62':y=${y}:shortest=1,` +
         `fps=${fps},format=yuv420p[strip0]`
     );
   }

@@ -1,0 +1,127 @@
+// Body scenes that rendered the same frame in different recipes given the same photos:
+// every photo strip was one cream strip on one blurred hero (garden-diary ~ modern-teal
+// 0.996), and a portrait taken off dream_glow or mirror_split lost the effect outright,
+// so both became the same plain blur-background frame (0.991). These tests hold what a
+// recipe may now say, and that saying nothing still renders what it always did.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { effectParamErrors } from "../scripts/lib/engineCapabilities.mjs";
+import { evaluateStoryTemplate } from "../scripts/lib/rules/templateRules.mjs";
+
+const root = process.cwd();
+const library = JSON.parse(fs.readFileSync(path.join(root, "layouts", "library.json"), "utf8"));
+
+function runTs(source) {
+  const result = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "--eval", source], { cwd: root, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+const STRIP = `{ type: "render_slide", slideId: "strip", renderer: "ffmpeg", rendererAssets: [], input: "input/001.jpg",
+  inputs: ["input/001.jpg", "input/002.jpg", "input/003.jpg", "input/004.jpg"], layers: [], output: "o.mp4", duration: 10,
+  easing: "gentle", autoPortrait: false, transition: { type: "none", duration: 0 }, captions: [],
+  width: 1920, height: 1080, fps: 30, quality: "draft" }`;
+
+const graphOf = `(a) => a[a.findIndex((x) => x === "-filter_complex" || x === "-vf") + 1]`;
+
+test("photo strip without params is the strip it always was", () => {
+  const g = runTs(`
+    import { buildSlideArgs } from "./src/buildFfmpegCommand.ts";
+    const graph = ${graphOf};
+    const step = { ...${STRIP}, effect: "photo_strip_right", requestedEffect: "photo_strip_right", rendererParams: {} };
+    console.log(JSON.stringify(graph(buildSlideArgs(step))));
+  `);
+  assert.match(g, /crop=1920:1080,gblur=sigma=10,eq=brightness=-0\.12:contrast=0\.94:saturation=0\.82,setsar=1/);
+  assert.match(g, /scale=614:691:force_original_aspect_ratio=increase/);
+  assert.match(g, /\[strip\]pad=iw\+\d+:ih\+\d+:\d+:\d+:color=0xf7f2e8\[stripframed\]/);
+  assert.match(g, /overlay=x='\(W-w\)\/2\+\(-0\.5\+t\/10\.0000\)\*W\*0\.62':y=\(H-h\)\/2:shortest=1/);
+  assert.doesNotMatch(g, /rotate=/);
+});
+
+test("photo strip params: the recipe's wall, mat, size, slant and height", () => {
+  const [teal, diary] = runTs(`
+    import { buildSlideArgs } from "./src/buildFfmpegCommand.ts";
+    const graph = ${graphOf};
+    const step = (rendererParams) => ({ ...${STRIP}, effect: "photo_strip_right", requestedEffect: "photo_strip_right", rendererParams });
+    console.log(JSON.stringify([
+      graph(buildSlideArgs(step({ background: "#1C2B30", mat: "#FFFFFF", size: 0.74, align: "top" }))),
+      graph(buildSlideArgs(step({ background: "#EFE4D2", mat: "#FFFDFC", size: 0.82, tilt: -3 }))),
+    ]));
+  `);
+  assert.match(teal, /crop=1920:1080,drawbox=x=0:y=0:w=iw:h=ih:color=0x1c2b30@1:t=fill,setsar=1/);
+  assert.doesNotMatch(teal, /gblur/, "a flat wall, not the blurred hero");
+  assert.match(teal, /scale=455:511:/, "cells 0.74 of the old 614x691");
+  assert.match(teal, /color=0xffffff\[stripframed\]/);
+  assert.match(teal, /:y=65:shortest=1/, "6% from the top");
+  assert.match(diary, /color=0xfffdfc,format=rgba,rotate=-0\.05236:ow=rotw\(-0\.05236\):oh=roth\(-0\.05236\):c=none\[stripframed\]/);
+  assert.match(diary, /y=\(H-h\)\/2:shortest=1/);
+});
+
+test("photo strip reads bad params as the old strip; the lint refuses them", () => {
+  const p = runTs(`
+    import { photoStripParams } from "./src/buildMontageCommand.ts";
+    console.log(JSON.stringify(photoStripParams({ rendererParams: { mat: "white", background: 3, size: 0.2, tilt: 40, align: "middle" } })));
+  `);
+  assert.deepEqual(p, { position: "center", align: "center", mat: "0xf7f2e8", size: 0.6, tilt: 6 });
+  assert.match(effectParamErrors("photo_strip_right", { size: 0.2 }).join(), /outside 0\.6\.\.1/);
+  assert.match(effectParamErrors("photo_strip_left", { position: "left" }).join(), /has no param 'position'/);
+  assert.deepEqual(effectParamErrors("photo_strip_up", { position: "left", tilt: 2 }), []);
+
+  const recipe = JSON.parse(fs.readFileSync(path.join(root, "story-templates", "modern-teal-01.json"), "utf8"));
+  const strip = recipe.scenes.find((s) => s.effect === "photo_strip_right");
+  assert.ok(strip.params, "modern-teal names its own strip");
+  strip.params = { ...strip.params, mat: "white" };
+  const errs = evaluateStoryTemplate(recipe, { library }).errors.filter((f) => f.check === "effect_params");
+  assert.equal(errs.length, 1);
+  assert.match(errs[0].detail, /photo_strip_right: mat 'white' is not #rrggbb/);
+});
+
+const PORTRAIT = `{ type: "render_slide", slideId: "p", renderer: "ffmpeg", rendererAssets: [], rendererParams: {}, input: "x.jpg",
+  inputs: ["x.jpg"], layers: [], output: "o.mp4", duration: 6, easing: "gentle", transition: { type: "none", duration: 0 },
+  captions: [], width: 1920, height: 1080, fps: 30, quality: "draft", effect: "portrait_blur_background",
+  srcWidth: 2000, srcHeight: 3000, focusX: 0.5, focusY: 0.4, faceBox: { x: 0.4, y: 0.3, width: 0.2, height: 0.1 } }`;
+
+test("a portrait taken off a signature effect keeps what that effect does without cropping", () => {
+  const out = runTs(`
+    import { buildEffectFilter as buildFramingFilterForTest } from "./src/buildPhotoEffects.ts";
+    const run = (requestedEffect, extra = {}) => buildFramingFilterForTest({ ...${PORTRAIT}, autoPortrait: true, requestedEffect, ...extra });
+    console.log(JSON.stringify({
+      authored: buildFramingFilterForTest({ ...${PORTRAIT}, autoPortrait: false, requestedEffect: "portrait_blur_background" }),
+      authoredWithStaleAsk: buildFramingFilterForTest({ ...${PORTRAIT}, autoPortrait: false, requestedEffect: "dream_glow" }),
+      glow: run("dream_glow"), mirror: run("mirror_split"), prism: run("prism_split"), spot: run("spotlight_focus"),
+      tilt: run("tilt_shift"), mirrorLandscape: run("mirror_split", { srcWidth: 3000, srcHeight: 2000 }),
+    }));
+  `);
+  const plain = out.authored;
+  assert.match(plain, /^split\[bg\]\[fg\];/);
+  assert.equal(out.authoredWithStaleAsk, plain, "not rerouted = the blur background it always was");
+  assert.equal(out.tilt, plain, "tilt_shift's background is already blurred");
+  assert.ok(out.glow.startsWith(plain + ","));
+  assert.match(out.glow, /blend=all_mode=screen:all_opacity=0\.32/);
+  assert.match(out.prism, /rgbashift=rh=7:bh=-7/);
+  assert.match(out.spot, /vignette=angle=PI\/3/);
+  // The diptych: the whole portrait width in each 960px half, the right one mirrored.
+  assert.match(out.mirror, /\[md_l_src\]scale=960:1080:force_original_aspect_ratio=increase,crop=960:1080:/);
+  assert.match(out.mirror, /\[md_r_src\]scale=960:1080:.*,hflip\[md_r\]/);
+  assert.match(out.mirror, /\[md_l\]\[md_r\]hstack=inputs=2/);
+  assert.doesNotMatch(out.mirror, /gblur/);
+  assert.equal(out.mirrorLandscape, out.spot, "a landscape cannot be halved without the crop the reroute avoided");
+  const all = [out.glow, out.mirror, out.prism, out.spot, plain];
+  assert.equal(new Set(all).size, all.length, "five effects, five frames");
+});
+
+test("dream_glow, prism_split and spotlight_focus on a landscape are the filters they were", () => {
+  const out = runTs(`
+    import { buildEffectFilter as buildFramingFilterForTest } from "./src/buildPhotoEffects.ts";
+    const step = (effect) => ({ ...${PORTRAIT}, srcWidth: 3000, srcHeight: 2000, effect, requestedEffect: effect, autoPortrait: false });
+    console.log(JSON.stringify(["dream_glow", "prism_split", "spotlight_focus"].map((e) => buildFramingFilterForTest(step(e)))));
+  `);
+  const cover = /^scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080:'[^']+':'[^']+',setsar=1,/;
+  assert.match(out[0], cover);
+  assert.ok(out[0].endsWith(",split=2[dg_base][dg_soft_src];[dg_soft_src]gblur=sigma=10,eq=brightness=0.06:saturation=1.12[dg_soft];[dg_base][dg_soft]blend=all_mode=screen:all_opacity=0.32,fps=30,format=yuv420p"));
+  assert.ok(out[1].endsWith(",rgbashift=rh=7:bh=-7:edge=smear,eq=contrast=1.04:saturation=1.08,fps=30,format=yuv420p"));
+  assert.ok(out[2].endsWith(",vignette=angle=PI/3:x0=w/2:y0=h*0.46:aspect=1920/1080,eq=contrast=1.06:saturation=0.96,fps=30,format=yuv420p"));
+});

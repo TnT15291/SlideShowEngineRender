@@ -150,8 +150,14 @@ công thức nhận cùng một ảnh thì ra cùng một khung (0.995 và 0.93)
 | `tilt_shift` | `axis` `horizontal\|vertical` | dải nét nằm ngang (mặc định) hay đứng thành cột quanh cặp đôi |
 | | `blur` 6–30 | độ mờ phần ngoài dải nét (mặc định 14) |
 | `portrait_reflection` | `background` `#rrggbb` | phông trơn kiểu studio, sàn tối hơn 10%, thay cho nền ảnh mờ |
+| `photo_strip_up` | `position` `left\|center\|right` | dải dọc nằm bên nào (mặc định: giữa) |
+| `photo_strip_left`, `photo_strip_right` | `align` `top\|center\|bottom` | dải ngang nằm cao hay thấp (mặc định: giữa) |
+| cả ba `photo_strip_*` | `mat` `#rrggbb` | màu viền và khe giữa các ảnh (mặc định: kem `#F7F2E8`) |
+| | `background` `#rrggbb` | tường trơn thay cho ảnh đầu tiên làm mờ |
+| | `size` 0.6–1 | cỡ ô ảnh so với mặc định |
+| | `tilt` −6–6 | nghiêng dải theo độ, như dán vào sổ |
 
-Với `dark_feather` và `tilt_shift`, không khai `params` thì filter giữ y hệt bản cũ, từng byte
+Với `dark_feather`, `tilt_shift` và `photo_strip_*`, không khai `params` thì filter giữ y hệt bản cũ, từng byte
 (echo và portrait_reflection thì đổi cả mặc định, vì sửa lỗi thẻ trắng bên dưới). Renderer đọc lỏng: giá trị sai
 được coi như không khai, không làm hỏng lượt render. Chặn là việc của lint.
 `moving_background_echo` giờ in ảnh đúng tỷ lệ gốc của ảnh, thay vì nhét ảnh vào một thẻ
@@ -166,8 +172,19 @@ Luật lint `effect_params`:
 - Cảnh **hybrid** (`renderer` + `template`) không thuộc luật này. `effect: "still"` của
   chúng chỉ là nhãn giữ chỗ; nhánh hybrid chuyển **nguyên** `params` cho template Remotion/Blender
   (`checker_mosaic` đọc `columns`/`rows`, `glass_frame` đọc `tint`, `kinetic_typography` đọc
-  `title`/`subtitle`/`color`…). Hiệu ứng dải ảnh (`photo_strip_*`, `film_roll_*`) cũng nhận
-  `params` (`position`). Bản đầu của luật này nhìn nhầm nhãn `still` nên báo sai 7 cảnh hybrid.
+  `title`/`subtitle`/`color`…). Bản đầu của luật này nhìn nhầm nhãn `still` nên báo sai 7 cảnh hybrid.
+- Hiệu ứng montage (`photo_strip_*`, `film_roll_*`, `collage_grid`…) luôn nhận nguyên `params`.
+  Lint chỉ kiểm giá trị của những hiệu ứng có trong bảng (`photo_strip_*`), không cảnh báo phần còn lại.
+
+**Ảnh dọc bị đổi hiệu ứng vẫn giữ chất của hiệu ứng.** Ảnh dọc (hoặc ảnh mà khung cắt sẽ cắt mặt)
+trên một hiệu ứng phải cắt khung thì bị chuyển sang `portrait_blur_background`. Trước đây việc chuyển
+đó bỏ hẳn hiệu ứng, nên `dream_glow`, `mirror_split`, `prism_split`, `spotlight_focus` ra cùng một
+khung nền mờ (0.991). Giờ renderer giữ phần không cần cắt:
+- `dream_glow`, `prism_split`, `spotlight_focus`: lớp sáng/tách màu/đèn rọi phủ lên khung nền mờ.
+- `mirror_split`: ảnh dọc hoặc vuông thành cặp đôi gương soi (ảnh và ảnh lật, mỗi bên nửa khung,
+  giữ trọn bề ngang ảnh). Ảnh ngang bị đổi vì mặt thì dùng đèn rọi, như khi đường gương cắt qua mặt.
+- `tilt_shift` giữ khung nền mờ trơn.
+Ảnh recipe tự chọn `portrait_blur_background` thì không đổi.
 
 **Look có thể thay `panels` của layout** (`layoutOverrides.panels`). `full_bleed_quote` có
 sẵn một dải phủ đáy. Một look có thể thay hẳn danh sách đó, ví dụ thành cột bên trái, dải

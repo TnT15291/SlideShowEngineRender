@@ -183,11 +183,13 @@ export const HYBRID_SIGNATURE_TEMPLATES = new Set(
 export const SINGLE_PHOTO_EFFECTS = new Set(Object.keys(SINGLE));
 
 /**
- * Single-photo effects that READ slide.params, and what each param may be. The renderer
+ * Effects that READ slide.params, and what each param may be. The renderer
  * reads them leniently (src/buildEditorialEffects.ts featherParams, buildPhotoEffects.ts
  * echoCanvasGrade) so a bad value can never fail a render; the recipe lint holds them to
  * this table so a bad value cannot ship either. A single-photo effect NOT listed here gets
- * no params at all — applyStoryTemplate drops them, and the lint says so.
+ * no params at all — applyStoryTemplate drops them, and the lint says so. The photo_strip
+ * montage effects are listed too, only so the lint checks their values: montage scenes get
+ * their params whole either way.
  */
 export const EFFECT_PARAMS = {
   dark_feather: {
@@ -207,7 +209,31 @@ export const EFFECT_PARAMS = {
   portrait_reflection: {
     background: { type: "color" },
   },
+  // Montage effects: applyStoryTemplate hands these their params whole; listing them here
+  // is what lets the lint check the values. Every recipe used to get the same cream strip
+  // on the same blurred hero (garden-diary ~ modern-teal 0.996 on photo_strip_right).
+  photo_strip_up: {
+    position: { type: "enum", values: ["left", "center", "right"] },
+    ...photoStripLook(),
+  },
+  photo_strip_left: {
+    align: { type: "enum", values: ["top", "center", "bottom"] },
+    ...photoStripLook(),
+  },
+  photo_strip_right: {
+    align: { type: "enum", values: ["top", "center", "bottom"] },
+    ...photoStripLook(),
+  },
 };
+
+function photoStripLook() {
+  return {
+    mat: { type: "color" },
+    background: { type: "color" },
+    size: { type: "number", min: 0.6, max: 1 },
+    tilt: { type: "number", min: -6, max: 6 },
+  };
+}
 
 /** Problems with one scene's params for an effect in EFFECT_PARAMS ([] when fine). */
 export function effectParamErrors(effect, params) {

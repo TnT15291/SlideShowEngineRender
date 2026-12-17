@@ -712,6 +712,7 @@
     {
       "id": "s80_photo_strip_right",
       "effect": "photo_strip_right",
+      "params": { "background": "#1C2B30", "mat": "#FFFFFF", "size": 0.74 },
       "durationRole": "montage",
       "transitionRole": "default",
       "photoSlots": [

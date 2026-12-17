@@ -623,6 +623,7 @@
     {
       "id": "s82_photo_strip_right",
       "effect": "photo_strip_right",
+      "params": { "background": "#EFE4D2", "mat": "#FFFDFC", "size": 0.82, "tilt": -3 },
       "durationRole": "montage",
       "transitionRole": "default",
       "photoSlots": [

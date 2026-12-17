@@ -55,7 +55,9 @@ function cacheKey(step: RenderSlideStep): string {
     //      white into a portrait card, and lifts it clear of a bottom caption (echoHeroBox)
     //   5: portrait_reflection prints at the photo's own aspect and reads params.background;
     //      tilt_shift reads params.axis/blur
-    cacheVersion: 5,
+    //   6: photo_strip_* read params (mat/background/size/tilt/align); a portrait rerouted
+    //      off dream_glow/prism_split/spotlight_focus/mirror_split keeps that effect
+    cacheVersion: 6,
     ...(step.renderer === "blender" ? { rendererRevision: 4 } : {}),
     renderer: step.renderer, template: step.rendererTemplate, params: step.rendererParams,
     // The focal point is an input, not a derivative of the file: re-analysing a photo moves
@@ -63,6 +65,9 @@ function cacheKey(step: RenderSlideStep): string {
     focusX: step.focusX, focusY: step.focusY,
     duration: step.duration, width: step.width, height: step.height, fps: step.fps,
     effect: step.effect, color: step.color, captions: step.captions, layers: step.layers, files,
+    // A rerouted portrait is drawn from the effect it was taken off (portraitRerouteFilter):
+    // without this, dream_glow and mirror_split on one photo would share a clip.
+    ...(step.autoPortrait ? { requestedEffect: step.requestedEffect } : {}),
     ...(["collage_grid", "double_exposure"].includes(step.effect)
       ? { technicalColor: step.technicalColor }
       : {}),

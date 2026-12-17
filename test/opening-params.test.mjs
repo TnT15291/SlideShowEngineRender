@@ -96,7 +96,7 @@ test("moving_background_echo shows the photo at its own shape, not padded white 
 });
 
 test("EFFECT_PARAMS: only the effects that read params, and only valid values", () => {
-  assert.deepEqual(Object.keys(EFFECT_PARAMS).sort(), ["dark_feather", "moving_background_echo", "portrait_reflection", "tilt_shift"]);
+  assert.deepEqual(Object.keys(EFFECT_PARAMS).sort(), ["dark_feather", "moving_background_echo", "photo_strip_left", "photo_strip_right", "photo_strip_up", "portrait_reflection", "tilt_shift"]);
   assert.deepEqual(effectParamErrors("tilt_shift", { axis: "vertical", blur: 18 }), []);
   assert.match(effectParamErrors("tilt_shift", { axis: "diagonal" }).join(), /not one of horizontal\/vertical/);
   assert.match(effectParamErrors("portrait_reflection", { background: "green" }).join(), /not #rrggbb/);

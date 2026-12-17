@@ -29,6 +29,7 @@
 //                        aware planner, and a zoomed portrait crop starts at the head
 //   effect_params        a single-photo effect only gets the params it reads
 //                        (engineCapabilities EFFECT_PARAMS); a bad value there is an error,
+//                        as it is for the montage effects listed there (photo_strip_*),
 //                        params on any other single-photo effect are dropped by the build,
 //                        which the author should hear about (warning). A hybrid scene
 //                        (renderer + template) is not one: its effect is the "still"
@@ -185,10 +186,12 @@ export function evaluateStoryTemplate(template, { library, profile = "authored" 
   for (const scene of template.scenes ?? []) {
     const forms = [["", scene], ...(scene.repeatable?.variants ?? []).map((v, i) => [` (repeat variant ${i + 1})`, { ...scene, ...v }])];
     for (const [label, form] of forms) {
-      if (!form.params || !SINGLE_PHOTO_EFFECTS.has(form.effect)) continue;
+      if (!form.params) continue;
       // applyStoryTemplate's hybrid branch runs before the single-photo one and hands the
       // template every param (checker_mosaic reads columns, glass_frame tint, ...).
       if (form.renderer && form.template) continue;
+      // Montage scenes get their params whole; only the ones the table lists are checked.
+      if (!SINGLE_PHOTO_EFFECTS.has(form.effect) && !EFFECT_PARAMS[form.effect]) continue;
       if (EFFECT_PARAMS[form.effect]) {
         for (const detail of effectParamErrors(form.effect, form.params)) {
           errors.push(finding("effect_params", scene.id, `${form.effect}${label}: ${detail}`));

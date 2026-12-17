@@ -101,7 +101,7 @@ function buildFramingFilter(step: RenderSlideStep): string {
 
   switch (effect) {
     case "portrait_blur_background":
-      return portraitBlurFilter(w, h, fps);
+      return portraitRerouteFilter(step);
 
     case "portrait_reflection":
       return portraitReflectionFilter(step);
@@ -258,30 +258,38 @@ function coverFilter(step: RenderSlideStep): string {
   return `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}:'${cropX}':'${cropY}',setsar=1`;
 }
 
-function dreamGlowFilter(step: RenderSlideStep): string {
-  const { fps } = step;
+// The treatment of each signature effect, after the frame is filled. Shared with
+// portraitRerouteFilter, which lays them over a blur-background frame instead of a crop.
+function dreamGlowPost(fps: number): string {
   return (
-    `${coverFilter(step)},split=2[dg_base][dg_soft_src];` +
+    `split=2[dg_base][dg_soft_src];` +
     `[dg_soft_src]gblur=sigma=10,eq=brightness=0.06:saturation=1.12[dg_soft];` +
     `[dg_base][dg_soft]blend=all_mode=screen:all_opacity=0.32,` +
     `fps=${fps},format=yuv420p`
   );
 }
 
-function prismSplitFilter(step: RenderSlideStep): string {
-  const { fps } = step;
+function prismSplitPost(fps: number): string {
+  return `rgbashift=rh=7:bh=-7:edge=smear,eq=contrast=1.04:saturation=1.08,fps=${fps},format=yuv420p`;
+}
+
+function spotlightPost(w: number, h: number, fps: number): string {
   return (
-    `${coverFilter(step)},rgbashift=rh=7:bh=-7:edge=smear,` +
-    `eq=contrast=1.04:saturation=1.08,fps=${fps},format=yuv420p`
+    `vignette=angle=PI/3:x0=w/2:y0=h*0.46:aspect=${w}/${h},` +
+    `eq=contrast=1.06:saturation=0.96,fps=${fps},format=yuv420p`
   );
 }
 
+function dreamGlowFilter(step: RenderSlideStep): string {
+  return `${coverFilter(step)},${dreamGlowPost(step.fps)}`;
+}
+
+function prismSplitFilter(step: RenderSlideStep): string {
+  return `${coverFilter(step)},${prismSplitPost(step.fps)}`;
+}
+
 function spotlightFocusFilter(step: RenderSlideStep): string {
-  const { width: w, height: h, fps } = step;
-  return (
-    `${coverFilter(step)},vignette=angle=PI/3:x0=w/2:y0=h*0.46:aspect=${w}/${h},` +
-    `eq=contrast=1.06:saturation=0.96,fps=${fps},format=yuv420p`
-  );
+  return `${coverFilter(step)},${spotlightPost(step.width, step.height, step.fps)}`;
 }
 
 function mirrorSplitFilter(step: RenderSlideStep): string {
@@ -448,6 +456,52 @@ function kenburnsExpr(
 
 // Portrait: blurred, cover-filled copy behind the untouched image fit inside
 // the frame, so no person is ever cropped (ENGINE-ARCHITECTURE "Xử lý ảnh dọc").
+/**
+ * A photo compileTimeline took off a cropping effect (portrait, or a face the crop would
+ * cut) used to lose the effect outright: dream_glow, mirror_split, prism_split and
+ * spotlight_focus all became the same plain blur-background frame, so two recipes given
+ * the same portrait rendered it identically (SSIM 0.991, dream_glow ~ mirror_split). Keep
+ * what each effect does that needs no crop:
+ *  - dream_glow / prism_split / spotlight_focus: their treatment over the whole framed shot;
+ *  - mirror_split: a portrait (or square) photo becomes a facing diptych — the photo and its
+ *    mirror, each cover-fitted into one half with the face-safe offset. A half is 0.89:1, so
+ *    a 2:3 portrait keeps its full width and 75% of its height. A landscape photo rerouted
+ *    for its face gets mirror_split's own seam fallback, the spotlight.
+ * tilt_shift keeps the plain frame: its background is already blurred.
+ */
+export function portraitRerouteFilter(step: RenderSlideStep): string {
+  const { width: w, height: h, fps } = step;
+  const asked = step.autoPortrait ? step.requestedEffect : undefined;
+  const upright = !!step.srcWidth && !!step.srcHeight && step.srcWidth <= step.srcHeight;
+  if (asked === "mirror_split" && upright) return mirrorDiptychFilter(step);
+  const framed = portraitBlurFilter(w, h, fps);
+  switch (asked) {
+    case "dream_glow":
+      return `${framed},${dreamGlowPost(fps)}`;
+    case "prism_split":
+      return `${framed},${prismSplitPost(fps)}`;
+    case "spotlight_focus":
+    case "mirror_split":
+      return `${framed},${spotlightPost(w, h, fps)}`;
+    default:
+      return framed;
+  }
+}
+
+function mirrorDiptychFilter(step: RenderSlideStep): string {
+  const { height: h, fps, focusX = 0.5, focusY = 0.5, faceBox } = step;
+  const half = 2 * Math.round(step.width / 4);
+  const cropX = faceSafeCropOffset("iw", "ow", focusX, faceBox?.x, faceBox?.width);
+  const cropY = faceSafeCropOffset("ih", "oh", focusY, faceBox?.y, faceBox?.height);
+  const fit = `scale=${half}:${h}:force_original_aspect_ratio=increase,crop=${half}:${h}:'${cropX}':'${cropY}',setsar=1`;
+  return (
+    `split=2[md_l_src][md_r_src];` +
+    `[md_l_src]${fit}[md_l];` +
+    `[md_r_src]${fit},hflip[md_r];` +
+    `[md_l][md_r]hstack=inputs=2,fps=${fps},format=yuv420p`
+  );
+}
+
 function portraitBlurFilter(w: number, h: number, fps: number): string {
   return [
     "split[bg][fg]",
