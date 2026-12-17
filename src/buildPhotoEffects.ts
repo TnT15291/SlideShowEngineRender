@@ -104,7 +104,7 @@ function buildFramingFilter(step: RenderSlideStep): string {
       return portraitBlurFilter(w, h, fps);
 
     case "portrait_reflection":
-      return portraitReflectionFilter(w, h, fps);
+      return portraitReflectionFilter(step);
 
     case "floating_card_gallery":
       return floatingCardGalleryFilter(step);
@@ -186,9 +186,39 @@ function buildFramingFilter(step: RenderSlideStep): string {
   }
 }
 
+export type TiltAxis = "horizontal" | "vertical";
+
+/** tilt_shift's recipe knobs, read leniently (a bad value is no value): which way the sharp
+ *  band runs, and how hard the rest blurs. Held to EFFECT_PARAMS by the recipe lint. */
+export function tiltParams(step: RenderSlideStep): { axis: TiltAxis; blur?: number } {
+  const raw = step.rendererParams || {};
+  const axis: TiltAxis = raw.axis === "vertical" ? "vertical" : "horizontal";
+  const blur = typeof raw.blur === "number" && Number.isFinite(raw.blur) ? Math.min(30, Math.max(6, raw.blur)) : undefined;
+  return { axis, ...(blur !== undefined ? { blur } : {}) };
+}
+
 function tiltShiftFilter(step: RenderSlideStep): string {
-  const { height: h, fps } = step;
+  const { width: w, height: h, fps } = step;
   const config = step.tiltShift ?? { focusY: 0.5, bandHeight: 0.22, blur: 14 };
+  const tilt = tiltParams(step);
+  const blur = tilt.blur ?? config.blur;
+  if (tilt.axis === "vertical") {
+    // A standing column instead of a lying band: sharp around the couple's x, the sides
+    // melting away. Same face rule as the horizontal band, turned on its side.
+    const focusRatio = clamp01(step.faceBox ? step.faceBox.x + step.faceBox.width / 2 : step.focusX ?? 0.5);
+    const faceBand = step.faceBox ? Math.min(0.65, step.faceBox.width + FACE_CROP_MARGIN * 2) : 0;
+    const band = Math.max(config.bandHeight, faceBand);
+    const focusX = Math.round(focusRatio * w);
+    const half = Math.max(1, Math.round((band * w) / 2));
+    const feather = Math.max(12, Math.round(half * 0.65));
+    const expr = `255*clip((${half + feather}-abs(X-${focusX}))/${feather},0,1)`;
+    return (
+      `${coverFilter(step)},split=3[ts_sharp][ts_blur_src][ts_mask_src];` +
+      `[ts_blur_src]gblur=sigma=${blur.toFixed(2)}[ts_blur];` +
+      `[ts_mask_src]format=gray,geq=lum='${expr}'[ts_mask];` +
+      `[ts_blur][ts_sharp][ts_mask]maskedmerge,fps=${fps},format=yuv420p`
+    );
+  }
   // A fixed centre band blurred the eyes whenever the subjects stood above or below
   // mid-frame. Prefer the detected face-group centre, then the analyzer's focal point;
   // the authored/default focus remains the fallback for photos with no subject data.
@@ -210,7 +240,7 @@ function tiltShiftFilter(step: RenderSlideStep): string {
 
   return (
     `${coverFilter(step)},split=3[ts_sharp][ts_blur_src][ts_mask_src];` +
-    `[ts_blur_src]gblur=sigma=${config.blur.toFixed(2)}[ts_blur];` +
+    `[ts_blur_src]gblur=sigma=${blur.toFixed(2)}[ts_blur];` +
     `[ts_mask_src]format=gray,geq=lum='${maskExpr}'[ts_mask];` +
     `[ts_blur][ts_sharp][ts_mask]maskedmerge,fps=${fps},format=yuv420p`
   );
@@ -427,27 +457,67 @@ function portraitBlurFilter(w: number, h: number, fps: number): string {
     `[bgb][fgf]overlay=(W-w)/2:(H-h)/2,fps=${fps},format=yuv420p`,
   ].join(";");
 }
-// Bright studio card with a soft floor reflection. Both the portrait and its
+// Bright studio print with a soft floor reflection. Both the portrait and its
 // reflection use contain-fit geometry, so faces and dresses are never cropped.
-// The background is derived from the photo itself; no stock studio asset is required.
-function portraitReflectionFilter(w: number, h: number, fps: number): string {
+// The background is derived from the photo itself unless the recipe names a studio wall
+// colour (params.background), which then gets a slightly darker floor under the print.
+/** Where the print stands: the photo at its OWN aspect inside the old 0.62w × 0.68h card,
+ *  feet on the same floor line. It used to be padded white to that card, so a portrait
+ *  photo stood between two blank white wings wider than itself. */
+export function reflectionGeometry(step: RenderSlideStep) {
+  const { width: w, height: h } = step;
   const cardW = Math.round(w * 0.62);
   const cardH = Math.round(h * 0.68);
-  const reflectionH = Math.round(cardH * 0.28);
   const photoY = Math.round(h * 0.06);
-  const reflectionY = photoY + cardH + Math.round(h * 0.012);
+  const floorY = photoY + cardH;
+  if (!step.srcWidth || !step.srcHeight) {
+    return { innerW: cardW, innerH: cardH, border: 0, y: photoY, floorY, reflectionH: Math.round(cardH * 0.28) };
+  }
+  const border = Math.max(2, 2 * Math.round((h * 0.008) / 2));
+  const ar = step.srcWidth / step.srcHeight;
+  const innerW = 2 * Math.floor(Math.min(cardW - 2 * border, (cardH - 2 * border) * ar) / 2);
+  const innerH = 2 * Math.floor(innerW / ar / 2);
+  const outerH = innerH + 2 * border;
+  return { innerW, innerH, border, y: floorY - outerH, floorY, reflectionH: Math.round(outerH * 0.28) };
+}
+
+/** params.background as #rrggbb, or undefined (lenient: anything else is no colour). */
+export function reflectionBackground(step: RenderSlideStep): string | undefined {
+  const raw = step.rendererParams?.background;
+  const hex = typeof raw === "string" ? /^#?([0-9a-fA-F]{6})$/.exec(raw.trim()) : null;
+  return hex ? hex[1].toLowerCase() : undefined;
+}
+
+function shadeHex(hex: string, factor: number): string {
+  const n = parseInt(hex, 16);
+  const ch = (v: number) => Math.max(0, Math.min(255, Math.round(v * factor))).toString(16).padStart(2, "0");
+  return ch((n >> 16) & 255) + ch((n >> 8) & 255) + ch(n & 255);
+}
+
+function portraitReflectionFilter(step: RenderSlideStep): string {
+  const { width: w, height: h, fps } = step;
+  const g = reflectionGeometry(step);
+  const outerW = g.innerW + 2 * g.border;
+  const outerH = g.innerH + 2 * g.border;
+  const reflectionY = g.floorY + Math.round(h * 0.012);
+  const wall = reflectionBackground(step);
+  const canvas = wall
+    ? `[pr_bg]scale=${w}:${h},setsar=1,drawbox=x=0:y=0:w=iw:h=ih:color=0x${wall}@1:t=fill,` +
+      `drawbox=x=0:y=${g.floorY}:w=iw:h=ih-${g.floorY}:color=0x${shadeHex(wall, 0.9)}@1:t=fill[pr_bg_soft]`
+    : `[pr_bg]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},` +
+      "gblur=sigma=32,eq=brightness=0.22:contrast=0.72:saturation=0.42[pr_bg_soft]";
+  const print = (label: string) =>
+    `scale=${g.innerW}:${g.innerH}:force_original_aspect_ratio=decrease,` +
+    `pad=${outerW}:${outerH}:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1${label}`;
 
   return [
     "split=3[pr_bg][pr_photo_src][pr_ref_src]",
-    `[pr_bg]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},` +
-      "gblur=sigma=32,eq=brightness=0.22:contrast=0.72:saturation=0.42[pr_bg_soft]",
-    `[pr_photo_src]scale=${cardW}:${cardH}:force_original_aspect_ratio=decrease,` +
-      `pad=${cardW}:${cardH}:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1[pr_photo]`,
-    `[pr_ref_src]scale=${cardW}:${cardH}:force_original_aspect_ratio=decrease,` +
-      `pad=${cardW}:${cardH}:(ow-iw)/2:(oh-ih)/2:color=white,vflip,` +
-      `crop=${cardW}:${reflectionH}:0:0,gblur=sigma=2,format=rgba,` +
+    canvas,
+    `[pr_photo_src]${print("[pr_photo]")}`,
+    `[pr_ref_src]${print("")},vflip,` +
+      `crop=${outerW}:${g.reflectionH}:0:0,gblur=sigma=2,format=rgba,` +
       "colorchannelmixer=aa=0.18[pr_reflection]",
-    `[pr_bg_soft][pr_photo]overlay=(W-w)/2:${photoY}[pr_with_photo]`,
+    `[pr_bg_soft][pr_photo]overlay=(W-w)/2:${g.y}[pr_with_photo]`,
     `[pr_with_photo][pr_reflection]overlay=(W-w)/2:${reflectionY},` +
       `fps=${fps},format=yuv420p`,
   ].join(";");

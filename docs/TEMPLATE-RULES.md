@@ -138,7 +138,8 @@ Cùng bài render đó: 17/300 cặp có cảnh mở SSIM ≥ 0.9, chia làm 3 c
 `moving_background_echo` ×2. Cả ba chỗ giờ đều có núm để recipe tự xoay:
 
 **Hiệu ứng ảnh đơn đọc `scene.params`** (bảng `EFFECT_PARAMS` trong `engineCapabilities.mjs`).
-Hiện chỉ có hai hiệu ứng:
+`tilt_shift` và `portrait_reflection` được thêm vào sau, khi render toàn bộ thân phim cho thấy hai
+công thức nhận cùng một ảnh thì ra cùng một khung (0.995 và 0.93):
 
 | Hiệu ứng | Param | Tác dụng |
 |---|---|---|
@@ -146,11 +147,17 @@ Hiện chỉ có hai hiệu ứng:
 | | `scale` 0.5–1 | cỡ ảnh so với mặc định |
 | | `align` `left\|center\|right` | ảnh lệch một bên; chữ và đường kẻ chuyển sang bên còn lại |
 | `moving_background_echo` | `tone` `light\|dark` | nền mờ phía sau sáng (mặc định) hay tối |
+| `tilt_shift` | `axis` `horizontal\|vertical` | dải nét nằm ngang (mặc định) hay đứng thành cột quanh cặp đôi |
+| | `blur` 6–30 | độ mờ phần ngoài dải nét (mặc định 14) |
+| `portrait_reflection` | `background` `#rrggbb` | phông trơn kiểu studio, sàn tối hơn 10%, thay cho nền ảnh mờ |
 
-Không khai `params` thì filter giữ y hệt bản cũ, từng byte. Renderer đọc lỏng: giá trị sai
+Với `dark_feather` và `tilt_shift`, không khai `params` thì filter giữ y hệt bản cũ, từng byte
+(echo và portrait_reflection thì đổi cả mặc định, vì sửa lỗi thẻ trắng bên dưới). Renderer đọc lỏng: giá trị sai
 được coi như không khai, không làm hỏng lượt render. Chặn là việc của lint.
 `moving_background_echo` giờ in ảnh đúng tỷ lệ gốc của ảnh, thay vì nhét ảnh vào một thẻ
 trắng khổ dọc. Khi có phụ đề dưới, ảnh được nâng lên, nằm trên dải chữ.
+`portrait_reflection` cũng có lỗi thẻ trắng giống vậy: ảnh dọc đứng giữa hai mảng trắng rộng
+hơn chính nó. Giờ ảnh được in đúng tỷ lệ, chân vẫn đứng trên đường sàn cũ.
 
 Luật lint `effect_params`:
 - Param sai trên hiệu ứng có trong bảng là **lỗi**.

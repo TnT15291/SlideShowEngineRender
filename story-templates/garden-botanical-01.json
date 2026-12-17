@@ -570,6 +570,7 @@
     {
       "id": "s06c_detail",
       "effect": "tilt_shift",
+      "params": { "axis": "vertical", "blur": 18 },
       "signature": true,
       "durationRole": "normal",
       "transitionRole": "default",
@@ -637,6 +638,7 @@
     {
       "id": "s81_portrait_reflection",
       "effect": "portrait_reflection",
+      "params": { "background": "#253B32" },
       "signature": true,
       "durationRole": "calm",
       "transitionRole": "default",

@@ -198,6 +198,15 @@ export const EFFECT_PARAMS = {
   moving_background_echo: {
     tone: { type: "enum", values: ["light", "dark"] },
   },
+  // Both drew one fixed picture whatever recipe asked: two recipes given the same photo
+  // rendered the same frame (SSIM 0.995 tilt_shift, 0.93 portrait_reflection).
+  tilt_shift: {
+    axis: { type: "enum", values: ["horizontal", "vertical"] },
+    blur: { type: "number", min: 6, max: 30 },
+  },
+  portrait_reflection: {
+    background: { type: "color" },
+  },
 };
 
 /** Problems with one scene's params for an effect in EFFECT_PARAMS ([] when fine). */

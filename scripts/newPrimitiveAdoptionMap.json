@@ -999,10 +999,11 @@
             "layoutOverrides": {
               "photoSlots": {
                 "inset": {
-                  "x": 1220,
-                  "y": 610,
-                  "width": 500,
-                  "height": 380
+                  "x": 160,
+                  "y": 560,
+                  "width": 600,
+                  "height": 420,
+                  "frame": "diary_tape"
                 }
               }
             }

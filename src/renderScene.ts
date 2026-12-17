@@ -53,7 +53,9 @@ function cacheKey(step: RenderSlideStep): string {
     //      not the code that now draws them
     //   4: moving_background_echo prints the photo at its own aspect instead of padding it
     //      white into a portrait card, and lifts it clear of a bottom caption (echoHeroBox)
-    cacheVersion: 4,
+    //   5: portrait_reflection prints at the photo's own aspect and reads params.background;
+    //      tilt_shift reads params.axis/blur
+    cacheVersion: 5,
     ...(step.renderer === "blender" ? { rendererRevision: 4 } : {}),
     renderer: step.renderer, template: step.rendererTemplate, params: step.rendererParams,
     // The focal point is an input, not a derivative of the file: re-analysing a photo moves

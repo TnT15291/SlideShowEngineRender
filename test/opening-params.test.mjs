@@ -96,7 +96,10 @@ test("moving_background_echo shows the photo at its own shape, not padded white 
 });
 
 test("EFFECT_PARAMS: only the effects that read params, and only valid values", () => {
-  assert.deepEqual(Object.keys(EFFECT_PARAMS).sort(), ["dark_feather", "moving_background_echo"]);
+  assert.deepEqual(Object.keys(EFFECT_PARAMS).sort(), ["dark_feather", "moving_background_echo", "portrait_reflection", "tilt_shift"]);
+  assert.deepEqual(effectParamErrors("tilt_shift", { axis: "vertical", blur: 18 }), []);
+  assert.match(effectParamErrors("tilt_shift", { axis: "diagonal" }).join(), /not one of horizontal\/vertical/);
+  assert.match(effectParamErrors("portrait_reflection", { background: "green" }).join(), /not #rrggbb/);
   assert.deepEqual(effectParamErrors("dark_feather", { background: "#12191C", align: "right", scale: 0.86 }), []);
   assert.match(effectParamErrors("dark_feather", { background: "teal" }).join(), /not #rrggbb/);
   assert.match(effectParamErrors("dark_feather", { scale: 0.2 }).join(), /outside 0\.5\.\.1/);
@@ -153,4 +156,42 @@ test("V9: a replacement panel that cannot be drawn is refused", () => {
   // And validateLook runs it.
   const findings = validateLook("look", { layout: "full_bleed_quote", layoutOverrides: { panels: [{ x: 0, y: 0, width: 10, height: 10, color: "nope" }] } }, { template: { looks: {} }, library });
   assert.ok(findings.some((f) => /panels:/.test(f.detail)));
+});
+
+test("portrait_reflection prints the photo at its own shape on the old floor line, on a wall colour if asked", () => {
+  const out = runTs(`
+    import { buildSlideArgs } from "./src/buildFfmpegCommand.ts";
+    import { reflectionGeometry } from "./src/buildPhotoEffects.ts";
+    const at = (srcWidth, srcHeight, rendererParams = {}) => ({ ...${STEP}, effect: "portrait_reflection", srcWidth, srcHeight, rendererParams });
+    const graph = (step) => { const a = buildSlideArgs(step); const i = a.findIndex((x) => x === "-vf" || x === "-filter_complex"); return a[i + 1]; };
+    console.log(JSON.stringify({ port: reflectionGeometry(at(3840, 5760)), land: reflectionGeometry(at(4896, 3264)), old: reflectionGeometry(at(0, 0)),
+      blurred: graph(at(3840, 5760)), wall: graph(at(3840, 5760, { background: "#253B32" })) }));
+  `);
+  const floor = Math.round(1080 * 0.06) + Math.round(1080 * 0.68);
+  for (const [g, ar] of [[out.port, 2 / 3], [out.land, 1.5]]) {
+    assert.ok(Math.abs(g.innerW / g.innerH - ar) < 0.01, `print ${g.innerW}x${g.innerH} keeps ${ar}`);
+    assert.equal(g.y + g.innerH + 2 * g.border, floor, "stands on the same floor line");
+    assert.ok(g.innerW + 2 * g.border <= Math.round(1920 * 0.62));
+  }
+  assert.ok(out.port.innerW < 600, "a portrait print is no longer padded out to a 1190px white card");
+  assert.deepEqual([out.old.innerW, out.old.border], [Math.round(1920 * 0.62), 0], "unknown size keeps the old card");
+  assert.match(out.blurred, /gblur=sigma=32/);
+  assert.doesNotMatch(out.wall, /gblur=sigma=32/);
+  assert.match(out.wall, /color=0x253b32@1/);
+});
+
+test("tilt_shift: horizontal by default (unchanged), a standing column around the couple when asked", () => {
+  const out = runTs(`
+    import { buildSlideArgs } from "./src/buildFfmpegCommand.ts";
+    const at = (rendererParams) => ({ ...${STEP}, effect: "tilt_shift", srcWidth: 4896, srcHeight: 3264, focusX: 0.25, focusY: 0.5,
+      tiltShift: { focusY: 0.5, bandHeight: 0.22, blur: 14 }, rendererParams });
+    const graph = (step) => { const a = buildSlideArgs(step); return a[a.indexOf("-vf") + 1]; };
+    console.log(JSON.stringify({ base: graph(at({})), v: graph(at({ axis: "vertical", blur: 18 })), bad: graph(at({ axis: "up", blur: 99 })) }));
+  `);
+  assert.match(out.base, /abs\(Y-540\)/);
+  assert.match(out.base, /gblur=sigma=14\.00/);
+  assert.match(out.v, /abs\(X-480\)/, "centred on focusX .25 of 1920");
+  assert.match(out.v, /gblur=sigma=18\.00/);
+  assert.match(out.bad, /abs\(Y-540\)/, "an unknown axis is no axis");
+  assert.match(out.bad, /gblur=sigma=30\.00/, "blur is clamped, not refused, at render time");
 });

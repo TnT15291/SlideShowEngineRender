@@ -116,15 +116,16 @@
       }
     },
     "p2_inset_card": {
-      "intent": "Phase 2 adoption of inset_card_hero for s84_photo_duo.",
+      "intent": "Diary's own inset: a taped snapshot low on the left, where modern-teal keeps the same primitive's white card bottom-right (the two were one frame, SSIM 0.94).",
       "layout": "inset_card_hero",
       "layoutOverrides": {
         "photoSlots": {
           "inset": {
-            "x": 1220,
-            "y": 610,
-            "width": 500,
-            "height": 380
+            "x": 160,
+            "y": 560,
+            "width": 600,
+            "height": 420,
+            "frame": "diary_tape"
           }
         }
       }
@@ -440,6 +441,7 @@
     {
       "id": "s05_vows",
       "effect": "portrait_reflection",
+      "params": { "background": "#C8B496" },
       "signature": true,
       "durationRole": "calm",
       "transitionRole": "default",
@@ -570,7 +572,7 @@
       "id": "s03_details",
       "effect": "still",
       "renderer": "remotion",
-      "template": "confetti_bloom",
+      "template": "image_echo_trail",
       "params": {
         "background": "#FBF6ED"
       },
