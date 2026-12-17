@@ -115,19 +115,35 @@
       }
     },
     "closing_names_album": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the last album page: one landscape print in a white card on the left, the names set beside it",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 136,
-            "y": 390
+            "sizePx": 104,
+            "y": 360,
+            "x": 1200,
+            "width": 620,
+            "height": 220
           },
           "date": {
-            "sizePx": 40,
-            "y": 650
+            "sizePx": 34,
+            "y": 600,
+            "x": 1200,
+            "width": 620,
+            "height": 90
           }
         }
+      },
+      "closing": {
+        "backdrop": "inset",
+        "photo": {
+          "x": 140,
+          "y": 200,
+          "width": 980,
+          "height": 680
+        },
+        "frame": "card"
       }
     },
     "p2_offset_portrait": {

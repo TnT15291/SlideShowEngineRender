@@ -189,7 +189,7 @@ test("--check-plan applies the complete map in memory without changing recipe so
   assert.match(result.stdout,
     /Composition contract: \d+ composition\(s\), 0 shared between recipes\./);
   assert.match(result.stdout, new RegExp(
-    "Phase 2 targets on the simulated tree: reachable\\.maxShare=9, over12=0, "
+    "Phase 2 targets on the simulated tree: reachable\\.maxShare=8, over12=0, "
     + `lint ${recipeCount}\\/${recipeCount} clean\\.`));
   assert.match(result.stdout, new RegExp(
     `Checked ${planned} adoption\\(s\\) across 23 recipe\\(s\\) `
@@ -628,15 +628,16 @@ test("simulated target audit measures the tree the rollout will produce", () => 
   const simulated = recipes().map((source) => simulate(source));
   const audit = simulatedTargetAudit(map, simulated, library);
   assert.deepEqual(audit.errors, []);
-  // Was 12 until per-recipe photo geometry was authored across the crowded layouts.
-  assert.equal(audit.maxShare, 9);
+  // Was 12 until per-recipe photo geometry was authored across the crowded layouts, then 9
+  // until each recipe's closing card stopped sharing one composition.
+  assert.equal(audit.maxShare, 8);
   assert.equal(audit.over12Count, 0);
   assert.equal(audit.lintClean, simulated.length);
 
   const strict = JSON.parse(JSON.stringify(map));
-  strict.targets.reachableMaxShare = 8;
+  strict.targets.reachableMaxShare = 7;
   assert.ok(simulatedTargetAudit(strict, simulated, library).errors
-    .some((error) => /reachable\.maxShare is 9, target is 8/.test(error)));
+    .some((error) => /reachable\.maxShare is 8, target is 7/.test(error)));
 
   // The gate has to be able to fail. The source tree stops being a counter-example once the
   // last batch lands, so reject something that stays wrong at every stage: one recipe left

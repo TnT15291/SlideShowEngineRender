@@ -85,18 +85,31 @@
       }
     },
     "closing_names_sprocket": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the last frame of the reel: the photograph washed in warm brown, the names over it",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
             "sizePx": 130,
-            "y": 396
+            "y": 396,
+            "x": 260,
+            "width": 1400,
+            "height": 220
           },
           "date": {
             "sizePx": 38,
-            "y": 652
+            "y": 652,
+            "x": 260,
+            "width": 1400,
+            "height": 90
           }
+        }
+      },
+      "closing": {
+        "backdrop": "photo",
+        "scrim": {
+          "color": "#5A4632",
+          "opacity": 0.62
         }
       }
     },

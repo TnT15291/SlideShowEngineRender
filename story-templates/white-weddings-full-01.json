@@ -174,18 +174,33 @@
       "frame": "page_round"
     },
     "closing_names_page": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the page: the photograph as a wide strip along the foot of the page, the names above it",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
             "sizePx": 120,
-            "y": 406
+            "y": 170,
+            "x": 260,
+            "width": 1400,
+            "height": 220
           },
           "date": {
             "sizePx": 34,
-            "y": 658
+            "y": 410,
+            "x": 260,
+            "width": 1400,
+            "height": 80
           }
+        }
+      },
+      "closing": {
+        "backdrop": "inset",
+        "photo": {
+          "x": 0,
+          "y": 600,
+          "width": 1920,
+          "height": 480
         }
       }
     }

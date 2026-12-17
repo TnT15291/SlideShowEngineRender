@@ -115,8 +115,11 @@ function layoutOfScene(resolvedScene, library) {
  * @param {object} layout
  */
 function backgroundSlotIdOf(resolvedScene, layout) {
+  // A closing card is a full-bleed backdrop only when its look leaves it on the default
+  // "photo" backdrop (lookResolver I5); "fill" and "inset" closings draw on paper.
+  const closingBackdrop = resolvedScene.resolvedClosing?.backdrop || "photo";
   const background = resolvedScene.durationRole === "closing"
-    ? { type: "photo_full_bleed", slot: "__bookend" }
+    ? (closingBackdrop === "photo" ? { type: "photo_full_bleed", slot: "__bookend" } : null)
     : layout.background;
   return background?.type === "photo_full_bleed" ? background.slot : null;
 }

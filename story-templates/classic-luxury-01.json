@@ -54,19 +54,42 @@
       }
     },
     "closing_names_mount": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the mount: the photograph framed in gold on black, centred above the names like a gallery plate",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 130,
-            "y": 400
+            "sizePx": 104,
+            "y": 700,
+            "x": 260,
+            "width": 1400,
+            "height": 170
           },
           "date": {
-            "sizePx": 36,
-            "y": 680
+            "sizePx": 32,
+            "y": 880,
+            "x": 260,
+            "width": 1400,
+            "height": 70
           }
         }
+      },
+      "closing": {
+        "backdrop": "inset",
+        "fill": "#11100F",
+        "photo": {
+          "x": 735,
+          "y": 120,
+          "width": 450,
+          "height": 540
+        },
+        "frame": {
+          "radius": 4,
+          "border": 14,
+          "borderColor": "#C5A363",
+          "shadow": true
+        },
+        "ink": "#E8D3A4"
       }
     },
     "p2_offset_portrait": {

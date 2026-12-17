@@ -83,18 +83,37 @@
       }
     },
     "closing_names_pulse": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the last song: the couple under a band of the party's orange, names set hard left like a poster credit",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 120,
-            "y": 400
+            "sizePx": 112,
+            "y": 620,
+            "x": 160,
+            "width": 1500,
+            "height": 170,
+            "align": "left"
           },
           "date": {
-            "sizePx": 44,
-            "y": 660
+            "sizePx": 38,
+            "y": 800,
+            "x": 164,
+            "width": 1500,
+            "height": 80,
+            "align": "left"
           }
+        }
+      },
+      "closing": {
+        "backdrop": "photo",
+        "scrim": {
+          "color": "#D96F32",
+          "opacity": 0.86,
+          "x": 0,
+          "y": 600,
+          "width": 1920,
+          "height": 340
         }
       }
     },

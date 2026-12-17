@@ -62,19 +62,46 @@
       }
     },
     "closing_names_lacquer": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the lacquer: an arched portrait edged in gold on ceremonial red, the names in gold beside it",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 134,
-            "y": 395
+            "sizePx": 120,
+            "y": 380,
+            "x": 860,
+            "width": 860,
+            "height": 220
           },
           "date": {
-            "sizePx": 38,
-            "y": 655
+            "sizePx": 36,
+            "y": 620,
+            "x": 860,
+            "width": 860,
+            "height": 90
           }
         }
+      },
+      "closing": {
+        "backdrop": "inset",
+        "fill": "#8E2F27",
+        "photo": {
+          "x": 240,
+          "y": 120,
+          "width": 520,
+          "height": 840
+        },
+        "frame": {
+          "radius": [
+            260,
+            260,
+            0,
+            0
+          ],
+          "border": 8,
+          "borderColor": "#E7D4A8"
+        },
+        "ink": "#E7D4A8"
       }
     },
     "p2_offset_portrait": {

@@ -84,19 +84,43 @@
       }
     },
     "closing_names_heirloom": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the heirloom: a cream-bordered print, slightly askew, on the walnut of an old album; names beside it",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 126,
-            "y": 400
+            "sizePx": 116,
+            "y": 380,
+            "x": 860,
+            "width": 860,
+            "height": 220
           },
           "date": {
-            "sizePx": 38,
-            "y": 660
+            "sizePx": 36,
+            "y": 620,
+            "x": 860,
+            "width": 860,
+            "height": 90
           }
         }
+      },
+      "closing": {
+        "backdrop": "inset",
+        "fill": "#76543A",
+        "photo": {
+          "x": 260,
+          "y": 280,
+          "width": 480,
+          "height": 480,
+          "rotation": -3
+        },
+        "frame": {
+          "radius": 2,
+          "border": 18,
+          "borderColor": "#FFFBF4",
+          "shadow": true
+        },
+        "ink": "#FFFBF4"
       }
     },
     "p2_offset_portrait": {

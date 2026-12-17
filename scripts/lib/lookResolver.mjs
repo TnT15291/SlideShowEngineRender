@@ -24,6 +24,10 @@
 //   I3  Lint, shot list, renderer and metrics all call THIS module. No second merge.
 //   I4  A scene with no look resolves to the library layout unchanged — recipes that
 //       have not migrated render byte-for-byte as before.
+//   I5  A look's `closing` block dresses the CLOSING card only, and only with the photo
+//       the closing already owns (the reserved ending photo, outside the pool). It
+//       chooses how that photo is shown — under a scrim, inset in a frame, or not at all
+//       — never how many photos the film spends.
 import { hashSeed } from "./copyVariants.mjs";
 import { frameRadiusErrors } from "./frameRadius.mjs";
 import { textSafeInsets } from "./rules/thresholds.mjs";
@@ -44,6 +48,12 @@ const TREATMENT_KEYS = new Set(["saturation", "contrast", "brightness"]);
 const clone = (value) => (value == null ? value : JSON.parse(JSON.stringify(value)));
 
 const finding = (check, id, detail, severity = "error") => ({ check, id, detail, severity });
+
+/** How a closing card presents the ending photo. "photo" is what every closing did before
+ *  looks could choose: the photo full-bleed under a scrim. */
+export const CLOSING_BACKDROPS = new Set(["photo", "fill", "inset"]);
+const CLOSING_KEYS = new Set(["backdrop", "scrim", "fill", "photo", "frame", "ink"]);
+const COLOR_RE = /^(#[0-9a-f]{6}|theme\.[a-z_]+)$/i;
 
 const layoutOf = (library, id) => (library?.layouts || []).find((l) => l.id === id);
 
@@ -88,6 +98,7 @@ function geometryOf(layout, extras) {
     extras?.frame ?? null,
     extras?.treatment ?? null,
     extras?.motion ?? null,
+    extras?.closing ?? null,
   ]);
 }
 
@@ -115,6 +126,12 @@ export function resolveScene(scene, { template, library }) {
     return { scene, errors };
   }
   if (scene.effect !== "layer_scene") return { scene, errors };
+  // I5. The validator's probes (`__look_*`) have no role and are exempt.
+  if (look?.closing && scene.durationRole !== "closing" && !String(scene.id).startsWith("__look_")) {
+    errors.push(finding("look_reachable", scene.id,
+      `look '${lookId}' has a closing block, but scene ${scene.id} is ${scene.durationRole ?? "unroled"}, not the closing card`));
+    return { scene, errors };
+  }
 
   const layoutId = look?.layout ?? scene.layout;
   if (look && scene.layout && scene.layout !== look.layout) {
@@ -149,6 +166,7 @@ export function resolveScene(scene, { template, library }) {
     frame: look?.frame ? clone(look.frame) : undefined,
     treatment: treatment && Object.keys(treatment).length ? treatment : undefined,
     motion: look?.motion ? clone(look.motion) : undefined,
+    closing: look?.closing ? clone(look.closing) : undefined,
   };
 
   // A look whose resolved picture is indistinguishable from the bare library layout gets
@@ -163,7 +181,7 @@ export function resolveScene(scene, { template, library }) {
   // again under a new look; merging onto the old output would leave the new composition
   // wearing the old one's frame and grade — which is precisely what a wordless repeat did:
   // it adopted the matted quiet look and kept the arch frame of the beat it replaced.
-  const { resolvedFrame, resolvedTreatment, resolvedMotion, ...carried } = scene;
+  const { resolvedFrame, resolvedTreatment, resolvedMotion, resolvedClosing, ...carried } = scene;
   return {
     scene: {
       ...carried,
@@ -172,6 +190,7 @@ export function resolveScene(scene, { template, library }) {
       ...(extras.frame ? { resolvedFrame: extras.frame } : {}),
       ...(extras.treatment ? { resolvedTreatment: extras.treatment } : {}),
       ...(extras.motion ? { resolvedMotion: extras.motion } : {}),
+      ...(extras.closing ? { resolvedClosing: extras.closing } : {}),
       resolvedSignature: signature,
     },
     errors,
@@ -246,6 +265,7 @@ export function resolveTemplate(template, { library }) {
  *   V5 text_occlusion     an overridden photo slot buries a text slot
  *   V6 unused_look        declared, never used                       (resolveTemplate)
  *   V7 look_is_noise      two looks resolve to the same picture       (resolveTemplate)
+ *   V8 closing_block      a closing block that cannot render as written (validateClosing)
  */
 export function validateLook(lookId, look, { template, library }) {
   const out = [];
@@ -360,6 +380,58 @@ export function validateLook(lookId, look, { template, library }) {
     }
   }
 
+  out.push(...validateClosing(lookId, look.closing, resolved, { canvas, framePresets }));
+  return out;
+}
+
+/**
+ * V8. A closing block is checked against the RESOLVED text slots, because the look's own
+ * text overrides decide where the names sit — and an inset photo must leave them clear.
+ */
+export function validateClosing(lookId, closing, resolved, { canvas, framePresets }) {
+  const out = [];
+  if (closing == null) return out;
+  const bad = (detail) => out.push(finding("look_overrides", lookId, `closing: ${detail}`));
+  if (typeof closing !== "object" || Array.isArray(closing)) { bad("must be an object"); return out; }
+  for (const key of Object.keys(closing)) if (!CLOSING_KEYS.has(key)) bad(`unknown key '${key}'`);
+  const backdrop = closing.backdrop ?? "photo";
+  if (!CLOSING_BACKDROPS.has(backdrop)) { bad(`backdrop '${backdrop}' is not one of ${[...CLOSING_BACKDROPS].join("/")}`); return out; }
+  const color = (value, where) => { if (value != null && !COLOR_RE.test(String(value))) bad(`${where} '${value}' is not #rrggbb or theme.<name>`); };
+  color(closing.fill, "fill");
+  color(closing.ink, "ink");
+  if (closing.scrim != null) {
+    if (backdrop !== "photo") bad(`scrim only applies to backdrop 'photo', not '${backdrop}'`);
+    color(closing.scrim.color, "scrim.color");
+    const opacity = closing.scrim.opacity;
+    if (opacity != null && !(opacity >= 0 && opacity <= 1)) bad(`scrim.opacity ${opacity} is outside 0..1`);
+    const keys = ["x", "y", "width", "height"].filter((k) => closing.scrim[k] != null);
+    if (keys.length && keys.length !== 4) bad("a scrim band needs all of x, y, width, height");
+    if (keys.length === 4) {
+      const { x, y, width, height } = closing.scrim;
+      if (x < 0 || y < 0 || x + width > canvas.width || y + height > canvas.height) bad(`scrim band ${x},${y} ${width}x${height} leaves the canvas`);
+    }
+  }
+  if (backdrop === "inset") {
+    const p = closing.photo;
+    if (!p || ![p.x, p.y, p.width, p.height].every(Number.isFinite)) { bad("backdrop 'inset' needs photo {x, y, width, height}"); return out; }
+    const bounds = rotatedSlotBounds(p);
+    if (bounds.x < 0 || bounds.y < 0 || bounds.right > canvas.width || bounds.bottom > canvas.height) {
+      bad(`inset photo ${p.x},${p.y} ${p.width}x${p.height} leaves the ${canvas.width}x${canvas.height} canvas`);
+    }
+    const frame = typeof closing.frame === "string" ? framePresets[closing.frame] : closing.frame;
+    if (typeof closing.frame === "string" && !frame) bad(`unknown frame preset '${closing.frame}'`);
+    for (const detail of frameRadiusErrors(frame?.radius, p.width, p.height)) bad(`inset frame ${detail}`);
+    for (const text of resolved?.textSlots || []) {
+      const w = Math.max(0, Math.min(text.x + text.width, bounds.right) - Math.max(text.x, bounds.x));
+      const h = Math.max(0, Math.min(text.y + text.height, bounds.bottom) - Math.max(text.y, bounds.y));
+      const covered = (w * h) / Math.max(1, text.width * text.height);
+      if (covered > 0.05) bad(`inset photo covers ${(covered * 100).toFixed(0)}% of text slot '${text.id}'`);
+    }
+  } else {
+    if (closing.photo != null) bad(`photo only applies to backdrop 'inset', not '${backdrop}'`);
+    if (closing.frame != null) bad(`frame only applies to backdrop 'inset', not '${backdrop}'`);
+  }
+  if (backdrop === "photo" && closing.fill != null) bad("fill does not apply to backdrop 'photo' (the photo is the backdrop)");
   return out;
 }
 

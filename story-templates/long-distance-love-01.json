@@ -85,18 +85,42 @@
       }
     },
     "closing_names_postmark": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the postcard: the photograph tilted at the lower right like a card on a desk, the names written top left",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 130,
-            "y": 398
+            "sizePx": 116,
+            "y": 150,
+            "x": 160,
+            "width": 820,
+            "height": 200,
+            "align": "left"
           },
           "date": {
-            "sizePx": 36,
-            "y": 656
+            "sizePx": 34,
+            "y": 360,
+            "x": 164,
+            "width": 820,
+            "height": 80,
+            "align": "left"
           }
+        }
+      },
+      "closing": {
+        "backdrop": "inset",
+        "photo": {
+          "x": 980,
+          "y": 380,
+          "width": 760,
+          "height": 520,
+          "rotation": -3
+        },
+        "frame": {
+          "radius": 2,
+          "border": 16,
+          "borderColor": "#FFFFFF",
+          "shadow": true
         }
       }
     },

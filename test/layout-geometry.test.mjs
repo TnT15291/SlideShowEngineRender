@@ -148,9 +148,14 @@ test("closing_names keeps its V2 geometry diversity", () => {
     }
   }
 
-  assert.equal(recipesByKey.size, 11, "closing_names must retain 11 distinct V2 keys");
+  // Was 11 keys with a 9-recipe group while every closing differed only in type size and
+  // the renderer forced one backdrop on all of them. Each recipe now places its own names
+  // around its own closing backdrop (lookResolver I5); the one pair still sharing a key,
+  // family-roots and heritage-ceremony, share text positions only — walnut with a tilted
+  // print vs. lacquer red with an arch.
+  assert.equal(recipesByKey.size, 24, "closing_names must retain 24 distinct V2 keys");
   const maxGroup = Math.max(...[...recipesByKey.values()].map((recipeIds) => recipeIds.size));
-  assert.ok(maxGroup <= 9, `closing_names largest group grew to ${maxGroup} recipes`);
+  assert.ok(maxGroup <= 2, `closing_names largest group grew to ${maxGroup} recipes`);
 });
 
 test("reachable includes geometry found only in mute fallback and repeat variants", () => {

@@ -32,6 +32,8 @@
 //   node scripts/compareRecipesSamePhotos.mjs --photos path/photos.json --brief path/brief.json
 //   ... --recipes warm-film-01,modern-teal-01      only these recipes
 //   ... --reuse                                    reuse frames from a previous run (no render)
+//   ... --positions opening,closing                render/compare only these positions (fast
+//                                                  iteration on bookends; cannot write a baseline)
 //   ... --write-baseline                           accept today's findings as the debt ledger
 //   ... --check                                    exit 1 on any finding not in the baseline
 //
@@ -218,7 +220,7 @@ function resolveInputs() {
   return { photos, brief, prompt, content: contentArg && fs.existsSync(path.resolve(root, contentArg)) ? path.resolve(root, contentArg) : "" };
 }
 
-function renderRecipeFrames(recipe, inputs, workDir, framesDir) {
+function renderRecipeFrames(recipe, inputs, workDir, framesDir, positions = POSITIONS) {
   const recipeDir = path.join(workDir, recipe.id);
   fs.mkdirSync(recipeDir, { recursive: true });
   // A private analysis dir per recipe: applyStoryTemplate writes its reports here.
@@ -246,7 +248,8 @@ function renderRecipeFrames(recipe, inputs, workDir, framesDir) {
   // One short draft film of the five sampled scenes, no transitions, no music. Each
   // scene keeps its own effect, layers AND length: captions and effect timing are
   // authored against the real duration, and shortening a scene fails validation.
-  const sampled = indices.map((index) => ({ ...slides[index], transition: { type: "none", duration: 0 } }));
+  const picked = positions.map((pos) => indices[POSITIONS.indexOf(pos)]);
+  const sampled = picked.map((index) => ({ ...slides[index], transition: { type: "none", duration: 0 } }));
   timeline.slides = sampled;
   timeline.music = [];
   timeline.audio = { fade_in: 0, fade_out: 0, crossfade: 0 };
@@ -255,25 +258,28 @@ function renderRecipeFrames(recipe, inputs, workDir, framesDir) {
   fs.writeFileSync(sampleTimeline, JSON.stringify(timeline, null, 2) + "\n");
   run(node, ["--import", "tsx", "src/index.ts", "--timeline", sampleTimeline], `render ${recipe.id}`);
 
+  // A recipe's frames on disk always come from ONE render: frames of positions this run
+  // did not render are deleted, never left to be compared against fresher ones.
   const outDir = path.join(framesDir, recipe.id);
+  fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
   let start = 0;
   const scenes = {};
-  POSITIONS.forEach((pos, k) => {
+  positions.forEach((pos, k) => {
     const at = start + sampled[k].duration / 2;
     start += sampled[k].duration;
     run(ffmpeg, ["-y", "-v", "error", "-ss", at.toFixed(3), "-i", video, "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "3", path.join(outDir, `${pos}.jpg`)], `extract ${recipe.id} ${pos}`);
-    scenes[pos] = { slide: sampled[k].id, effect: sampled[k].effect, index: indices[k] };
+    scenes[pos] = { slide: sampled[k].id, effect: sampled[k].effect, index: picked[k] };
   });
   fs.writeFileSync(path.join(outDir, "scenes.json"), JSON.stringify({ recipe: recipe.id, slideCount: slides.length, scenes }, null, 2) + "\n");
   return scenes;
 }
 
-function loadFrames(framesDir, ids) {
+function loadFrames(framesDir, ids, positions = POSITIONS) {
   const frames = {}, tiles = {};
   for (const id of ids) {
     frames[id] = {}; tiles[id] = {};
-    for (const pos of POSITIONS) {
+    for (const pos of positions) {
       const file = path.join(framesDir, id, `${pos}.jpg`);
       if (!fs.existsSync(file)) continue;
       const tile = decodeRgb(file, TILE_W, TILE_H);
@@ -284,10 +290,10 @@ function loadFrames(framesDir, ids) {
   return { frames, tiles };
 }
 
-function writeContactSheet(tiles, ids, file) {
-  const label = 300, width = label + TILE_W * POSITIONS.length, height = TILE_H * ids.length;
+function writeContactSheet(tiles, ids, file, positions = POSITIONS) {
+  const label = 300, width = label + TILE_W * positions.length, height = TILE_H * ids.length;
   const canvas = Buffer.alloc(width * height * 3, 24);
-  ids.forEach((id, row) => POSITIONS.forEach((pos, col) => {
+  ids.forEach((id, row) => positions.forEach((pos, col) => {
     const tile = tiles[id][pos];
     if (!tile) return;
     for (let y = 0; y < TILE_H; y++) tile.copy(canvas, ((row * TILE_H + y) * width + label + col * TILE_W) * 3, y * TILE_W * 3, (y + 1) * TILE_W * 3);
@@ -310,6 +316,11 @@ export function main() {
     siblingSsim: Number(arg("--sibling-ssim", DEFAULT_THRESHOLDS.siblingSsim)),
     siblingPalette: Number(arg("--sibling-palette", DEFAULT_THRESHOLDS.siblingPalette)),
   };
+  const positions = arg("--positions") ? arg("--positions").split(",").map((v) => v.trim()).filter(Boolean) : POSITIONS;
+  const unknownPositions = positions.filter((p) => !POSITIONS.includes(p));
+  if (unknownPositions.length || !positions.length) throw new Error(`--positions: unknown ${unknownPositions.join(",") || "(none given)"}; choose from ${POSITIONS.join(",")}`);
+  const partial = positions.length !== POSITIONS.length;
+  if (partial && has("--write-baseline")) throw new Error("--write-baseline needs every position; a partial run would forgive the debt it did not look at");
   const selected = new Set(arg("--recipes").split(",").map((v) => v.trim()).filter(Boolean));
   const templateDir = path.join(root, "story-templates");
   const recipes = fs.readdirSync(templateDir).filter((f) => f.endsWith(".json"))
@@ -336,8 +347,8 @@ export function main() {
       for (const recipe of recipes) {
         const started = Date.now();
         try {
-          const scenes = renderRecipeFrames(recipe, inputs, workDir, framesDir);
-          console.log(`[similarity] ${recipe.id}: ${POSITIONS.map((p) => `${p}=${scenes[p].effect}`).join(" ")} (${((Date.now() - started) / 1000).toFixed(0)}s)`);
+          const scenes = renderRecipeFrames(recipe, inputs, workDir, framesDir, positions);
+          console.log(`[similarity] ${recipe.id}: ${positions.map((p) => `${p}=${scenes[p].effect}`).join(" ")} (${((Date.now() - started) / 1000).toFixed(0)}s)`);
         } catch (error) {
           // One broken recipe must not cost the other 24 their comparison; it is
           // reported, left out, and fails the run at the end.
@@ -350,21 +361,21 @@ export function main() {
       if (!has("--keep")) fs.rmSync(workDir, { recursive: true, force: true });
       else console.log(`[similarity] work kept: ${path.relative(root, workDir)}`);
     }
-    fs.writeFileSync(path.join(outDir, "frames.meta.json"), JSON.stringify({ photoSet, renderedAt: new Date().toISOString() }, null, 2) + "\n");
+    fs.writeFileSync(path.join(outDir, "frames.meta.json"), JSON.stringify({ photoSet, positions, renderedAt: new Date().toISOString() }, null, 2) + "\n");
   } else {
     const meta = path.join(outDir, "frames.meta.json");
     const previous = fs.existsSync(meta) ? JSON.parse(fs.readFileSync(meta, "utf8")).photoSet : null;
     if (!previous || previous.id !== photoSet.id) throw new Error(`--reuse: frames on disk were rendered from photo set ${previous?.id || "(unknown)"}, not ${photoSet.id}. Render again without --reuse.`);
   }
 
-  const ids = recipes.map((r) => r.id).filter((id) => POSITIONS.every((p) => fs.existsSync(path.join(framesDir, id, `${p}.jpg`))));
+  const ids = recipes.map((r) => r.id).filter((id) => positions.every((p) => fs.existsSync(path.join(framesDir, id, `${p}.jpg`))));
   if (ids.length < 2) throw new Error("Fewer than two recipes have frames to compare");
-  const { frames, tiles } = loadFrames(framesDir, ids);
+  const { frames, tiles } = loadFrames(framesDir, ids, positions);
   const { pairs, findings } = compareRecipes(frames, thresholds);
   const scenes = Object.fromEntries(ids.map((id) => [id, JSON.parse(fs.readFileSync(path.join(framesDir, id, "scenes.json"), "utf8")).scenes]));
 
-  writeContactSheet(tiles, ids, path.join(outDir, "contact-sheet.jpg"));
-  const report = { version: 1, generatedAt: new Date().toISOString(), photoSet, thresholds, recipes: ids, failures, scenes, findings, pairs };
+  writeContactSheet(tiles, ids, path.join(outDir, "contact-sheet.jpg"), positions);
+  const report = { version: 1, generatedAt: new Date().toISOString(), photoSet, positions, thresholds, recipes: ids, failures, scenes, findings, pairs };
   fs.writeFileSync(path.join(outDir, "report.json"), JSON.stringify(report, null, 2) + "\n");
 
   // ---- console summary ----
@@ -372,13 +383,16 @@ export function main() {
   const structures = pairs.map((p) => p.structure).sort((x, y) => x - y);
   console.log(`\n[similarity] ${ids.length} recipes, ${pairs.length} pairs, photo set ${photoSet.id} (${photoSet.photos} photos)`);
   console.log(`[similarity] structure SSIM: median ${structures[structures.length >> 1]}, max ${structures.at(-1)}`);
-  for (const pos of POSITIONS) {
+  for (const pos of positions) {
     const values = pairs.map((p) => p.matched[pos]).filter((v) => v !== undefined).sort((x, y) => x - y);
     const over = values.filter((v) => v >= thresholds.dup).length;
     console.log(`  ${pos.padEnd(8)} median ${values[values.length >> 1]}  max ${values.at(-1)}  pairs ≥${thresholds.dup}: ${over}/${values.length}`);
   }
-  console.log(`[similarity] most alike pairs, body scenes (structure / palette):`);
-  for (const p of pairs.slice(0, 8)) console.log(`  ${p.bodyStructure.toFixed(2)} / ${p.bodyPalette.toFixed(2)}  ${p.a} ~ ${p.b}  (most alike frame: ${p.mostAlike.a}↔${p.mostAlike.b} ${p.mostAlike.ssim})`);
+  // A partial run without the body scenes has no body numbers; rank by what it did render.
+  const byBody = BODY.every((p) => positions.includes(p));
+  const ranked = byBody ? pairs : [...pairs].sort((x, y) => y.structure + y.palette - (x.structure + x.palette));
+  console.log(`[similarity] most alike pairs, ${byBody ? "body scenes" : positions.join("+")} (structure / palette):`);
+  for (const p of ranked.slice(0, 8)) console.log(`  ${(byBody ? p.bodyStructure : p.structure).toFixed(2)} / ${(byBody ? p.bodyPalette : p.palette).toFixed(2)}  ${p.a} ~ ${p.b}  (most alike frame: ${p.mostAlike.a}↔${p.mostAlike.b} ${p.mostAlike.ssim})`);
   const byRule = findings.reduce((acc, f) => ((acc[f.rule] = (acc[f.rule] || 0) + 1), acc), {});
   console.log(`[similarity] findings: ${JSON.stringify(byRule)}`);
   console.log(`[similarity] report ${rel(path.join(outDir, "report.json"))}, contact sheet ${rel(path.join(outDir, "contact-sheet.jpg"))}`);
@@ -397,7 +411,13 @@ export function main() {
     if (JSON.stringify(baseline.thresholds) !== JSON.stringify(thresholds)) throw new Error(`--check: thresholds differ from the baseline's ${JSON.stringify(baseline.thresholds)}`);
     // A recipe missing from this run (filtered or failed) must not count as debt paid.
     const inRun = new Set(ids);
-    const relevant = baseline.keys.filter((key) => key.split("|").slice(1).every((part) => inRun.has(part.split(":")[0])));
+    // Nor a position this run did not render; a partial run can only see its own.
+    const looked = (key) => {
+      const [rule, ...parts] = key.split("|");
+      if (rule === "sibling-look") return BODY.every((p) => positions.includes(p));
+      return parts.every((part) => positions.includes(part.split(":")[1]));
+    };
+    const relevant = baseline.keys.filter((key) => key.split("|").slice(1).every((part) => inRun.has(part.split(":")[0])) && looked(key));
     const { added, resolved } = diffAgainstBaseline(findings, relevant);
     for (const key of resolved) console.log(`  resolved  ${key}`);
     for (const f of added) console.log(`  NEW       ${f.key}  ${f.rule === "duplicate-frame" ? `ssim ${f.ssim}` : `structure ${f.structure} palette ${f.palette}`}`);

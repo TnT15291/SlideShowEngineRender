@@ -105,18 +105,35 @@
       }
     },
     "closing_names_chapter": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the spine: the photograph as a narrow column down the centre, his name and hers set on either side like a closed book",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 128,
-            "y": 404
+            "sizePx": 100,
+            "y": 400,
+            "x": 120,
+            "width": 640,
+            "height": 220,
+            "align": "right"
           },
           "date": {
-            "sizePx": 36,
-            "y": 654
+            "sizePx": 30,
+            "y": 465,
+            "x": 1160,
+            "width": 664,
+            "height": 90,
+            "align": "left"
           }
+        }
+      },
+      "closing": {
+        "backdrop": "inset",
+        "photo": {
+          "x": 780,
+          "y": 0,
+          "width": 360,
+          "height": 1080
         }
       }
     },

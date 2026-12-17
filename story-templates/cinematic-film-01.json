@@ -159,18 +159,35 @@
       "frame": "reel_hairline"
     },
     "closing_names_reel": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "an end-credit bar: the photograph keeps the top and bottom of the frame, the names sit in a black band across it",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 108,
-            "y": 430
+            "sizePx": 104,
+            "y": 370,
+            "x": 260,
+            "width": 1400,
+            "height": 200
           },
           "date": {
-            "sizePx": 32,
-            "y": 660
+            "sizePx": 30,
+            "y": 600,
+            "x": 260,
+            "width": 1400,
+            "height": 80
           }
+        }
+      },
+      "closing": {
+        "backdrop": "photo",
+        "scrim": {
+          "color": "#101010",
+          "opacity": 0.82,
+          "x": 0,
+          "y": 330,
+          "width": 1920,
+          "height": 420
         }
       }
     },

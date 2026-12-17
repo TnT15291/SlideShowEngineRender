@@ -59,19 +59,42 @@
       }
     },
     "closing_names_arbour": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the arbour: a round photograph on deep garden green, the names below it in pale ink",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 128,
-            "y": 400
+            "sizePx": 116,
+            "y": 540,
+            "x": 260,
+            "width": 1400,
+            "height": 200
           },
           "date": {
-            "sizePx": 36,
-            "y": 660
+            "sizePx": 34,
+            "y": 760,
+            "x": 260,
+            "width": 1400,
+            "height": 80
           }
         }
+      },
+      "closing": {
+        "backdrop": "inset",
+        "fill": "#253B32",
+        "photo": {
+          "x": 760,
+          "y": 100,
+          "width": 400,
+          "height": 400
+        },
+        "frame": {
+          "radius": 200,
+          "border": 10,
+          "borderColor": "#F2F1E8",
+          "shadow": true
+        },
+        "ink": "#F2F1E8"
       }
     },
     "p2_offset_portrait": {

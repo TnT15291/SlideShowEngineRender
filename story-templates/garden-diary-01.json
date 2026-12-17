@@ -66,19 +66,38 @@
       }
     },
     "closing_names_diary": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the last diary page: sage paper, the photograph tucked in at a tilt on the right, the names written to its left",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 122,
-            "y": 405
+            "sizePx": 112,
+            "y": 380,
+            "x": 160,
+            "width": 800,
+            "height": 220
           },
           "date": {
-            "sizePx": 34,
-            "y": 655
+            "sizePx": 32,
+            "y": 620,
+            "x": 160,
+            "width": 800,
+            "height": 90
           }
         }
+      },
+      "closing": {
+        "backdrop": "inset",
+        "fill": "#71805D",
+        "photo": {
+          "x": 1060,
+          "y": 170,
+          "width": 620,
+          "height": 720,
+          "rotation": 3
+        },
+        "frame": "softCard",
+        "ink": "#FFFDFC"
       }
     },
     "p2_offset_portrait": {

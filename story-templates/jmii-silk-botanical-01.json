@@ -147,18 +147,38 @@
       }
     },
     "closing_names_silk": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the silk card: a pill-shaped portrait centred on cream, the names beneath it",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 140,
-            "y": 385
+            "sizePx": 112,
+            "y": 740,
+            "x": 260,
+            "width": 1400,
+            "height": 170
           },
           "date": {
-            "sizePx": 34,
-            "y": 648
+            "sizePx": 32,
+            "y": 910,
+            "x": 260,
+            "width": 1400,
+            "height": 70
           }
+        }
+      },
+      "closing": {
+        "backdrop": "inset",
+        "photo": {
+          "x": 735,
+          "y": 90,
+          "width": 450,
+          "height": 620
+        },
+        "frame": {
+          "radius": 225,
+          "border": 0,
+          "shadow": true
         }
       }
     },

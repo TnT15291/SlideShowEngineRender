@@ -62,19 +62,35 @@
       }
     },
     "closing_names_soft": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the studio card: a soft-cornered portrait on the right, the names given the left half of the page to breathe in",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 118,
-            "y": 410
+            "sizePx": 110,
+            "y": 380,
+            "x": 200,
+            "width": 820,
+            "height": 220
           },
           "date": {
             "sizePx": 32,
-            "y": 660
+            "y": 620,
+            "x": 200,
+            "width": 820,
+            "height": 90
           }
         }
+      },
+      "closing": {
+        "backdrop": "inset",
+        "photo": {
+          "x": 1120,
+          "y": 140,
+          "width": 600,
+          "height": 800
+        },
+        "frame": "soft_round"
       }
     },
     "p2_offset_portrait": {

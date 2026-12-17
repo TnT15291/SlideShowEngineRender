@@ -67,18 +67,31 @@
       }
     },
     "closing_names_studio": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the white-out: the photograph fading into studio white, the names set dark over what is left of it",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
             "sizePx": 112,
-            "y": 415
+            "y": 415,
+            "x": 260,
+            "width": 1400,
+            "height": 220
           },
           "date": {
             "sizePx": 30,
-            "y": 665
+            "y": 665,
+            "x": 260,
+            "width": 1400,
+            "height": 90
           }
+        }
+      },
+      "closing": {
+        "backdrop": "photo",
+        "scrim": {
+          "color": "#FFFFFF",
+          "opacity": 0.86
         }
       }
     },

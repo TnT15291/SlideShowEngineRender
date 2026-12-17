@@ -89,19 +89,38 @@
       "frame": "edge_soft"
     },
     "closing_names_edge": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the edge: a square photograph on teal, the names ranged left beside it in white",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 116,
-            "y": 412
+            "sizePx": 108,
+            "y": 380,
+            "x": 860,
+            "width": 900,
+            "height": 200,
+            "align": "left"
           },
           "date": {
             "sizePx": 32,
-            "y": 662
+            "y": 600,
+            "x": 864,
+            "width": 900,
+            "height": 80,
+            "align": "left"
           }
         }
+      },
+      "closing": {
+        "backdrop": "inset",
+        "fill": "#2E6F6A",
+        "photo": {
+          "x": 260,
+          "y": 300,
+          "width": 480,
+          "height": 480
+        },
+        "ink": "#FFFFFF"
       }
     },
     "p2_offset_portrait": {

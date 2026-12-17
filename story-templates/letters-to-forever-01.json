@@ -59,19 +59,29 @@
       }
     },
     "closing_names_envelope": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the signature: no photograph at all, the names signed across the parchment like the end of a letter",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 124,
-            "y": 402
+            "sizePx": 140,
+            "y": 420,
+            "x": 260,
+            "width": 1400,
+            "height": 220
           },
           "date": {
             "sizePx": 34,
-            "y": 658
+            "y": 670,
+            "x": 260,
+            "width": 1400,
+            "height": 90
           }
         }
+      },
+      "closing": {
+        "backdrop": "fill",
+        "fill": "#FAF3E8"
       }
     },
     "p2_offset_portrait": {

@@ -134,6 +134,7 @@ export function createTemplateTheme({ library, template, direction }) {
     resolveFont,
     resolveFrame,
     defaultTextColor,
+    contrastingInk,
     photoStart,
     textStart,
   };

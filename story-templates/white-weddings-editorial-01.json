@@ -106,18 +106,35 @@
       }
     },
     "closing_names_card": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the card: a cream card laid over the centre of the photograph, the names printed on it",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 126,
-            "y": 400
+            "sizePx": 112,
+            "y": 340,
+            "x": 500,
+            "width": 920,
+            "height": 200
           },
           "date": {
-            "sizePx": 36,
-            "y": 656
+            "sizePx": 32,
+            "y": 580,
+            "x": 500,
+            "width": 920,
+            "height": 80
           }
+        }
+      },
+      "closing": {
+        "backdrop": "photo",
+        "scrim": {
+          "color": "#FBF6ED",
+          "opacity": 0.94,
+          "x": 460,
+          "y": 290,
+          "width": 1000,
+          "height": 500
         }
       }
     },

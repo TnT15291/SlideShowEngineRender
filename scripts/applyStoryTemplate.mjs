@@ -565,6 +565,7 @@ const {
   resolveFont,
   resolveFrame,
   defaultTextColor,
+  contrastingInk,
   photoStart,
   textStart,
 } = createTemplateTheme({ library, template, direction });
@@ -588,6 +589,7 @@ const buildLayerSceneFromLayout = createLayerSceneBuilder({
   fill,
   resolveFont,
   defaultTextColor,
+  contrastingInk,
   textStart,
   txt,
 });

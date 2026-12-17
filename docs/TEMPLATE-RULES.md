@@ -92,6 +92,44 @@ một, và một recipe có thể trộn cả hai. Cảnh nào dùng đúng layo
 `effectCount`. Không đếm số look — hai look chỉ khác cái viền không phải hai khung hình,
 và luật `look_overrides` sẽ cảnh báo nếu chúng resolve ra cùng một fingerprint.
 
+### Cảnh kết — khối `closing` (2026-12-17)
+
+Trước đây renderer ép **mọi** cảnh kết thành cùng một hình: ảnh kết tràn khung + phủ đen
+42% + tên chữ trắng. Render 25 recipe trên cùng một bộ ảnh cho thấy 113/300 cặp có cảnh kết
+SSIM ≥ 0.9. Giờ look của cảnh kết khai thêm khối `closing` để tự chọn cách trình bày:
+
+```jsonc
+"closing_names_lacquer": {
+  "layout": "closing_names",
+  "layoutOverrides": { "textSlots": { "names": { "x": 860, "width": 860 } } },
+  "closing": {
+    "backdrop": "inset",                 // "photo" (mặc định) | "fill" | "inset"
+    "fill": "#8E2F27",                   // fill/inset: màu nền (mặc định: nền theme)
+    "photo": { "x": 240, "y": 120, "width": 520, "height": 840 },  // inset: VÙNG ảnh được dùng
+    "frame": { "radius": [260, 260, 0, 0], "border": 8, "borderColor": "#E7D4A8" },
+    "ink": "#E7D4A8"                     // màu chữ; bỏ trống thì tự tính theo nền
+  }
+}
+```
+
+- `photo`: ảnh tràn khung dưới `scrim` `{ color, opacity, x?, y?, width?, height? }` — có
+  x/y/width/height thì thành một dải/thẻ, không có thì phủ cả khung.
+- `fill`: chỉ có chữ trên nền, không ảnh.
+- `inset`: ảnh kết đặt trong khung. `photo` là **vùng cho phép**, không phải kích thước cố
+  định: nếu cắt ảnh theo đúng vùng đó sẽ cắt mặt quá ngưỡng `FACE_SAFE_MAX_CROP_LOSS` (renderer
+  sẽ chuyển sang `contain` → ảnh nhỏ lọt thỏm giữa khung viền), builder thu khung về phía tỷ lệ
+  của chính ảnh, vừa đủ, căn giữa trong vùng, và bo góc được kẹp theo khung mới. Một recipe
+  không biết trước ảnh kết của khách là ngang hay dọc — vùng dọc vẫn đúng với ảnh ngang.
+
+Cảnh kết luôn chỉ dùng **ảnh kết đã giữ riêng** (`endingPhoto`), không bao giờ lấy từ pool —
+khối `closing` không đổi ngân sách ảnh. Luật V8 (`validateClosing`) chặn ở lint: key lạ,
+màu sai định dạng, ảnh inset ra ngoài canvas, ảnh inset đè lên chữ (>5% ô chữ), `scrim` ở
+backdrop không phải `photo`. Khối `closing` trên cảnh không phải cảnh kết là lỗi.
+
+Kiểm tra bằng mắt: `npm run audit:recipe-similarity -- --project <dir> --positions closing`
+render cảnh kết của mọi recipe trên cùng bộ ảnh và báo cặp trùng. Hãy thử với **cả** một bộ
+có ảnh hero ngang lẫn một bộ có ảnh hero dọc.
+
 ## Ghi chú layout library
 
 - `textRequired: true` trong `layouts/library.json` đánh dấu layout mà chữ là một nửa

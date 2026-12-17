@@ -230,18 +230,35 @@
       "frame": "sunlit_postcard"
     },
     "closing_home": {
-      "intent": "a simple closing card that names friendship as the home inside the love",
+      "intent": "home: a coral banner across the top of the photograph, the names in it",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 128,
-            "y": 412
+            "sizePx": 116,
+            "y": 100,
+            "x": 260,
+            "width": 1400,
+            "height": 190
           },
           "date": {
-            "sizePx": 36,
-            "y": 662
+            "sizePx": 34,
+            "y": 290,
+            "x": 260,
+            "width": 1400,
+            "height": 80
           }
+        }
+      },
+      "closing": {
+        "backdrop": "photo",
+        "scrim": {
+          "color": "#E58D73",
+          "opacity": 0.9,
+          "x": 0,
+          "y": 80,
+          "width": 1920,
+          "height": 320
         }
       }
     },

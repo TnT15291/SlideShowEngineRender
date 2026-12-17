@@ -67,19 +67,36 @@
       }
     },
     "closing_names_vow": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the vow in widescreen: the photograph as a full-width strip over the dark, the names beneath it like a title card",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 152,
-            "y": 360
+            "sizePx": 120,
+            "y": 730,
+            "x": 260,
+            "width": 1400,
+            "height": 170
           },
           "date": {
-            "sizePx": 38,
-            "y": 640
+            "sizePx": 34,
+            "y": 905,
+            "x": 260,
+            "width": 1400,
+            "height": 70
           }
         }
+      },
+      "closing": {
+        "backdrop": "inset",
+        "fill": "#12191C",
+        "photo": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 700
+        },
+        "ink": "#F2EFE9"
       }
     },
     "p2_offset_portrait": {

@@ -51,18 +51,35 @@
       }
     },
     "closing_names_season": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the turn of the year: warm paper drawn over the right of the photograph, the names set in it",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 132,
-            "y": 395
+            "sizePx": 116,
+            "y": 380,
+            "x": 1080,
+            "width": 744,
+            "height": 220
           },
           "date": {
-            "sizePx": 36,
-            "y": 655
+            "sizePx": 34,
+            "y": 620,
+            "x": 1080,
+            "width": 744,
+            "height": 90
           }
+        }
+      },
+      "closing": {
+        "backdrop": "photo",
+        "scrim": {
+          "color": "#F4ECE0",
+          "opacity": 0.88,
+          "x": 1020,
+          "y": 0,
+          "width": 900,
+          "height": 1080
         }
       }
     },

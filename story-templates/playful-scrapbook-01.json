@@ -96,18 +96,42 @@
       }
     },
     "closing_names_print": {
-      "intent": "the closing card, set in this recipe's own type scale",
+      "intent": "the last print: a polaroid stuck in at a tilt at the lower left, the names written top right",
       "layout": "closing_names",
       "layoutOverrides": {
         "textSlots": {
           "names": {
-            "sizePx": 138,
-            "y": 388
+            "sizePx": 124,
+            "y": 160,
+            "x": 900,
+            "width": 820,
+            "height": 220,
+            "align": "right"
           },
           "date": {
-            "sizePx": 40,
-            "y": 650
+            "sizePx": 38,
+            "y": 400,
+            "x": 900,
+            "width": 820,
+            "height": 80,
+            "align": "right"
           }
+        }
+      },
+      "closing": {
+        "backdrop": "inset",
+        "photo": {
+          "x": 200,
+          "y": 380,
+          "width": 620,
+          "height": 560,
+          "rotation": -6
+        },
+        "frame": {
+          "radius": 4,
+          "border": 24,
+          "borderColor": "#FFFFFF",
+          "shadow": true
         }
       }
     },
