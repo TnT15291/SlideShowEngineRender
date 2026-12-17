@@ -342,6 +342,10 @@
   "scenes": [
     {
       "id": "s01_invite",
+      "params": {
+        "background": "#4A1712",
+        "scale": 0.66
+      },
       "effect": "dark_feather",
       "durationRole": "calm",
       "transitionRole": "calm",

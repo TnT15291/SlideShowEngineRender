@@ -320,6 +320,11 @@
   "scenes": [
     {
       "id": "s01_coldopen",
+      "params": {
+        "background": "#12191C",
+        "align": "right",
+        "scale": 0.86
+      },
       "effect": "dark_feather",
       "durationRole": "calm",
       "transitionRole": "calm",

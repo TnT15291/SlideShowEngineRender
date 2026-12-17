@@ -37,16 +37,31 @@
       }
     },
     "full_bleed_quote_album": {
-      "intent": "the full-bleed quote beat — a frame would render nothing over a full bleed, so the type and the grade carry it",
+      "intent": "the album's title page: a cream band across the top of the first photograph, the names set in it",
       "layout": "full_bleed_quote",
       "layoutOverrides": {
         "textSlots": {
           "quote": {
             "sizePx": 58,
-            "y": 806,
-            "height": 200
+            "y": 80,
+            "height": 180,
+            "x": 260,
+            "width": 1400,
+            "color": "#262422"
           }
-        }
+        },
+        "panels": [
+          {
+            "id": "title_band",
+            "type": "rect",
+            "x": 0,
+            "y": 0,
+            "width": 1920,
+            "height": 300,
+            "color": "#F7F3EC",
+            "opacity": 0.92
+          }
+        ]
       },
       "photoTreatment": {
         "saturation": 1.02

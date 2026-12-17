@@ -157,6 +157,10 @@ export function resolveScene(scene, { template, library }) {
     ...(base.photoSlots ? { photoSlots: mergeSlots(base.photoSlots, overrides?.photoSlots, PHOTO_SLOT_OVERRIDABLE) } : {}),
     ...(base.textSlots ? { textSlots: mergeSlots(base.textSlots, overrides?.textSlots, TEXT_SLOT_OVERRIDABLE) } : {}),
     ...(overrides?.background ? { background: clone(overrides.background) } : {}),
+    // Panels (scrims, bands, title plates) cost no photo, so a look may replace them
+    // outright — I1 is about photo slots. Five recipes opened on full_bleed_quote's one
+    // bottom scrim and were the same frame until they could move it.
+    ...(Array.isArray(overrides?.panels) ? { panels: clone(overrides.panels) } : {}),
   };
 
   const treatment = look?.photoTreatment
@@ -266,6 +270,8 @@ export function resolveTemplate(template, { library }) {
  *   V6 unused_look        declared, never used                       (resolveTemplate)
  *   V7 look_is_noise      two looks resolve to the same picture       (resolveTemplate)
  *   V8 closing_block      a closing block that cannot render as written (validateClosing)
+ *   V9 panel_override     a replacement panel off the canvas, or with a colour/opacity
+ *                         the builder cannot draw
  */
 export function validateLook(lookId, look, { template, library }) {
   const out = [];
@@ -381,6 +387,26 @@ export function validateLook(lookId, look, { template, library }) {
   }
 
   out.push(...validateClosing(lookId, look.closing, resolved, { canvas, framePresets }));
+  out.push(...validatePanels(lookId, overrides.panels, canvas));
+  return out;
+}
+
+/** V9. */
+export function validatePanels(lookId, panels, canvas) {
+  const out = [];
+  if (panels === undefined) return out;
+  const bad = (detail) => out.push(finding("look_overrides", lookId, `panels: ${detail}`));
+  if (!Array.isArray(panels)) { bad("must be an array (it replaces the layout's panels)"); return out; }
+  panels.forEach((p, i) => {
+    const at = `panel ${p?.id ?? i}`;
+    if (!p || ![p.x, p.y, p.width, p.height].every(Number.isFinite)) { bad(`${at} needs numeric x, y, width, height`); return; }
+    if (p.x < 0 || p.y < 0 || p.x + p.width > canvas.width || p.y + p.height > canvas.height) {
+      bad(`${at} ${p.x},${p.y} ${p.width}x${p.height} leaves the ${canvas.width}x${canvas.height} canvas`);
+    }
+    if (!COLOR_RE.test(String(p.color ?? ""))) bad(`${at} color '${p.color}' is not #rrggbb or theme.<name>`);
+    if (p.opacity != null && !(p.opacity >= 0 && p.opacity <= 1)) bad(`${at} opacity ${p.opacity} is outside 0..1`);
+    if (p.z != null && p.z !== "over_photos") bad(`${at} z '${p.z}' — only "over_photos" or absent`);
+  });
   return out;
 }
 

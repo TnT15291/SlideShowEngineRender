@@ -41,7 +41,7 @@ import { combineMusicAnalyses, PLAYLIST_CROSSFADE_SEC } from "./lib/playlistMusi
 import { planTemplateShotList } from "./lib/templateShotList.mjs";
 import { actionFor, POLICY_VERSION, TIERS } from "./lib/rules/policy.mjs";
 import {
-  SINGLE_PHOTO_EFFECTS, MONTAGE_MAX, EASING_EFFECTS, HYBRID_ASSET_MIN,
+  SINGLE_PHOTO_EFFECTS, EFFECT_PARAMS, MONTAGE_MAX, EASING_EFFECTS, HYBRID_ASSET_MIN,
 } from "./lib/engineCapabilities.mjs";
 
 const root = process.cwd();
@@ -678,6 +678,9 @@ function buildScene(scene) {
     if (scene === expandedScenes?.[0]) { used.add(image); lastPhoto = heroPhoto; }
     const slide = { effect: scene.effect, image, captions: capsFor(scene.captionPattern, role, scene.id, scene), ...focusOf(image) };
     if (scene.easing && EASING_EFFECTS.has(scene.effect)) slide.easing = scene.easing;
+    // Only effects that read params get them (EFFECT_PARAMS). Passing every scene's params
+    // would quietly change scenes whose params have always been dropped here.
+    if (scene.params && EFFECT_PARAMS[scene.effect]) slide.params = { ...scene.params };
     return slide;
   }
   throw new Error(`Unsupported template effect ${scene.effect}`);

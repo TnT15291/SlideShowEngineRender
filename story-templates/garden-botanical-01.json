@@ -14,16 +14,32 @@
   },
   "looks": {
     "full_bleed_quote_arbour": {
-      "intent": "the full-bleed quote beat — a frame would render nothing over a full bleed, so the type and the grade carry it",
+      "intent": "the garden gate: a deep-green card at the lower left of the photograph, the names in pale ink",
       "layout": "full_bleed_quote",
       "layoutOverrides": {
         "textSlots": {
           "quote": {
             "sizePx": 56,
-            "y": 804,
-            "height": 200
+            "y": 700,
+            "height": 220,
+            "x": 136,
+            "width": 800,
+            "align": "left",
+            "color": "#F2F1E8"
           }
-        }
+        },
+        "panels": [
+          {
+            "id": "gate_card",
+            "type": "rect",
+            "x": 96,
+            "y": 640,
+            "width": 880,
+            "height": 340,
+            "color": "#253B32",
+            "opacity": 0.9
+          }
+        ]
       },
       "photoTreatment": {
         "saturation": 1.06

@@ -34,6 +34,26 @@ export function lockupLineFilter(w: number, h: number, full: boolean): string {
   );
 }
 
+/** dark_feather's rule: both side margins for a centred photo (unchanged), only the
+ *  open side for a photo set to one side — a segment on the photo's side would run
+ *  straight across it. The drift moves the photo by up to FEATHER_SLACK px, so the
+ *  segment stops short of the photo's leftmost/rightmost position. */
+export function featherLineFilter(step: RenderSlideStep): string {
+  const { width: w, height: h } = step;
+  const { align } = featherParams(step);
+  if (align === "center") return lockupLineFilter(w, h, false);
+  const lineY = Math.round(h * WALL_LINE_Y);
+  const color = "0x8a8a8a@0.5";
+  const { px0, px1 } = featherGeometry(step);
+  const gap = Math.round(w * 0.02);
+  if (align === "left") {
+    const x = Math.min(w, px1 + gap);
+    return `drawbox=x=${x}:y=${lineY}:w=${Math.max(0, w - x)}:h=2:color=${color}:t=fill`;
+  }
+  const end = Math.max(0, px0 - FEATHER_SLACK - gap);
+  return `drawbox=x=0:y=${lineY}:w=${end}:h=2:color=${color}:t=fill`;
+}
+
 /**
  * Role-anchored lockup text (replaces generic centered captions for these
  * effects): title = large serif name above the rule, subtitle = year sitting
@@ -44,7 +64,11 @@ export function lockupTextFilters(step: RenderSlideStep): string[] {
   const { width: w, height: h } = step;
   const lineY = Math.round(h * WALL_LINE_Y);
   const mx = Math.round(w * 0.045);
-  const x = textOnLeft(step.slideId) ? String(mx) : `w-text_w-${mx}`;
+  // A dark_feather photo set to one side leaves the other side for the words; a centred
+  // one (and memory_wall) keeps the old slide-id coin toss.
+  const align = step.effect === "dark_feather" ? featherParams(step).align : "center";
+  const left = align === "right" ? true : align === "left" ? false : textOnLeft(step.slideId);
+  const x = left ? String(mx) : `w-text_w-${mx}`;
 
   const titles = step.captions.filter((c) => c.role === "title");
   const subtitles = step.captions.filter((c) => c.role === "subtitle");
@@ -92,27 +116,76 @@ function lockupDrawtext(
   ].join(":");
 }
 
+export type FeatherAlign = "left" | "center" | "right";
+export interface FeatherParams {
+  /** "#rrggbb" the photo melts into; absent = black, exactly as before. */
+  background?: string;
+  /** Photo size as a fraction of the default 74%×76% box, 0.5..1. */
+  scale: number;
+  /** Where the photo sits; the lockup text takes the other side. */
+  align: FeatherAlign;
+}
+
+const FEATHER_SIDE_MARGIN = 0.07; // of frame width, for a left/right photo
+
+/** A recipe's dark_feather params (slide.params), read leniently: anything malformed
+ *  falls back to the original centred-on-black scene rather than failing a render. */
+export function featherParams(step: RenderSlideStep): FeatherParams {
+  const raw = step.rendererParams || {};
+  const hex = typeof raw.background === "string" ? /^#?([0-9a-fA-F]{6})$/.exec(raw.background.trim()) : null;
+  const scale = typeof raw.scale === "number" && Number.isFinite(raw.scale) ? Math.min(1, Math.max(0.5, raw.scale)) : 1;
+  const align: FeatherAlign = raw.align === "left" || raw.align === "right" ? raw.align : "center";
+  return { ...(hex ? { background: `#${hex[1].toLowerCase()}` } : {}), scale, align };
+}
+
+/** "#rrggbb" -> limited-range BT.601 Y/Cb/Cr, the space geq sees after format=yuv444p. */
+export function hexToYuv(hex: string): { y: number; cb: number; cr: number } {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return {
+    y: Math.round(16 + (219 * (0.299 * r + 0.587 * g + 0.114 * b)) / 255),
+    cb: Math.round(128 + (224 * (-0.168736 * r - 0.331264 * g + 0.5 * b)) / 255),
+    cr: Math.round(128 + (224 * (0.5 * r - 0.418688 * g - 0.081312 * b)) / 255),
+  };
+}
+
+const FEATHER_SLACK = 28; // horizontal drift room
+
+/** Where the feathered photo sits, in the padded (w + slack) canvas the drift crops from. */
+export function featherGeometry(step: RenderSlideStep) {
+  const { width: w, height: h } = step;
+  const { scale, align } = featherParams(step);
+  const ar =
+    step.srcWidth && step.srcHeight ? step.srcWidth / step.srcHeight : 1.5;
+  const maxW = w * 0.74 * scale;
+  const maxH = h * 0.76 * scale;
+  const innerW = 2 * Math.round(Math.min(maxW, maxH * ar) / 2);
+  const innerH = 2 * Math.round(innerW / ar / 2);
+  const padW = w + FEATHER_SLACK;
+  const margin = Math.round(w * FEATHER_SIDE_MARGIN);
+  const px0 = align === "left"
+    ? margin + FEATHER_SLACK
+    : align === "right"
+      ? padW - innerW - margin
+      : Math.round((padW - innerW) / 2);
+  const py0 = Math.round((h - innerH) / 2);
+  return { innerW, innerH, padW, px0, py0, px1: px0 + innerW, py1: py0 + innerH };
+}
+
 /**
  * Dark feather: the photo at its own aspect (sized from the probed source
- * dimensions — no crop), centered on black, its edges melting into the
- * background via a luma/chroma ramp (background is black, so fading to black
- * equals an alpha feather), with a slow eased horizontal drift.
+ * dimensions — no crop), its edges melting into the background via a
+ * luma/chroma ramp, with a slow eased horizontal drift. The background is black
+ * unless the recipe names one (params.background); the photo is centred at full
+ * size unless it asks for a smaller one (params.scale) set to one side
+ * (params.align). Four recipes opened on the identical centred-on-black frame
+ * (SSIM 0.90–0.96 between them on the same photo) before they could ask.
  */
 export function darkFeatherFilter(step: RenderSlideStep): string {
   const { width: w, height: h, fps, duration } = step;
-  const ar =
-    step.srcWidth && step.srcHeight ? step.srcWidth / step.srcHeight : 1.5;
-  const maxW = w * 0.74;
-  const maxH = h * 0.76;
-  const innerW = 2 * Math.round(Math.min(maxW, maxH * ar) / 2);
-  const innerH = 2 * Math.round(innerW / ar / 2);
-
-  const slack = 28; // horizontal drift room
-  const padW = w + slack;
-  const px0 = Math.round((padW - innerW) / 2);
-  const py0 = Math.round((h - innerH) / 2);
-  const px1 = px0 + innerW;
-  const py1 = py0 + innerH;
+  const { background } = featherParams(step);
+  const { innerW, innerH, padW, px0, py0, px1, py1 } = featherGeometry(step);
+  const slack = FEATHER_SLACK;
   const feather = Math.round(Math.min(w, h) * 0.05);
 
   // 0 outside the photo, ramping to 1 `feather` px inside its edges.
@@ -122,13 +195,22 @@ export function darkFeatherFilter(step: RenderSlideStep): string {
   const t = `min(t/${duration.toFixed(4)},1)`;
   const drift = `(${t}*${t}*(3-2*${t}))`;
 
+  // Fading toward black is fading luma to 0; toward any other colour each plane fades
+  // to that colour's own value. Black keeps its original expression byte for byte.
+  const toward = background ? hexToYuv(background) : null;
+  const planes = toward
+    ? `geq=lum='${toward.y}+(lum(X,Y)-${toward.y})*${ramp}':` +
+      `cb='${toward.cb}+(cb(X,Y)-${toward.cb})*${ramp}':` +
+      `cr='${toward.cr}+(cr(X,Y)-${toward.cr})*${ramp}',`
+    : `geq=lum='lum(X,Y)*${ramp}':` +
+      `cb='128+(cb(X,Y)-128)*${ramp}':` +
+      `cr='128+(cr(X,Y)-128)*${ramp}',`;
+
   return (
     `scale=${innerW}:${innerH},setsar=1,` +
-    `pad=${padW}:${h}:${px0}:${py0}:color=black,` +
+    `pad=${padW}:${h}:${px0}:${py0}:color=${background ? `0x${background.slice(1)}` : "black"},` +
     `format=yuv444p,` +
-    `geq=lum='lum(X,Y)*${ramp}':` +
-    `cb='128+(cb(X,Y)-128)*${ramp}':` +
-    `cr='128+(cr(X,Y)-128)*${ramp}',` +
+    planes +
     `crop=${w}:${h}:x='${slack}-${slack}*${drift}':y=0,` +
     `fps=${fps},format=yuv420p`
   );

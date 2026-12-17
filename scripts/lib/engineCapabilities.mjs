@@ -181,6 +181,40 @@ export const HYBRID_SIGNATURE_TEMPLATES = new Set(
 );
 
 export const SINGLE_PHOTO_EFFECTS = new Set(Object.keys(SINGLE));
+
+/**
+ * Single-photo effects that READ slide.params, and what each param may be. The renderer
+ * reads them leniently (src/buildEditorialEffects.ts featherParams, buildPhotoEffects.ts
+ * echoCanvasGrade) so a bad value can never fail a render; the recipe lint holds them to
+ * this table so a bad value cannot ship either. A single-photo effect NOT listed here gets
+ * no params at all — applyStoryTemplate drops them, and the lint says so.
+ */
+export const EFFECT_PARAMS = {
+  dark_feather: {
+    background: { type: "color" },
+    scale: { type: "number", min: 0.5, max: 1 },
+    align: { type: "enum", values: ["left", "center", "right"] },
+  },
+  moving_background_echo: {
+    tone: { type: "enum", values: ["light", "dark"] },
+  },
+};
+
+/** Problems with one scene's params for an effect in EFFECT_PARAMS ([] when fine). */
+export function effectParamErrors(effect, params) {
+  const spec = EFFECT_PARAMS[effect];
+  if (!spec || params == null) return [];
+  if (typeof params !== "object" || Array.isArray(params)) return ["params must be an object"];
+  const out = [];
+  for (const [key, value] of Object.entries(params)) {
+    const rule = spec[key];
+    if (!rule) { out.push(`${effect} has no param '${key}' (it reads ${Object.keys(spec).join(", ")})`); continue; }
+    if (rule.type === "color" && !(typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value))) out.push(`${key} '${value}' is not #rrggbb`);
+    if (rule.type === "number" && !(typeof value === "number" && value >= rule.min && value <= rule.max)) out.push(`${key} ${value} is outside ${rule.min}..${rule.max}`);
+    if (rule.type === "enum" && !rule.values.includes(value)) out.push(`${key} '${value}' is not one of ${rule.values.join("/")}`);
+  }
+  return out;
+}
 export const MONTAGE_EFFECTS = new Set(Object.keys(MONTAGE));
 /** Photos a montage may hold — the engine's clamp, shared by every caller that sizes one. */
 export const MONTAGE_MAX = Object.fromEntries(Object.entries(MONTAGE).map(([id, m]) => [id, m.max]));

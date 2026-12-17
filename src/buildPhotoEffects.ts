@@ -2,7 +2,7 @@ import { buildCaptionFilter } from "./captionFilter";
 import { buildColorFilter, buildLetterboxFilter } from "./buildColorFilters";
 import {
   darkFeatherFilter,
-  lockupLineFilter,
+  featherLineFilter,
   lockupTextFilters,
 } from "./buildEditorialEffects";
 import { buildTechnicalColorFilter, clamp01 } from "./ffmpegFilterHelpers";
@@ -74,7 +74,7 @@ export function buildEffectFilter(step: RenderSlideStep): string {
     // Timeline lockup replaces the generic centered captions: a thin rule in
     // the side margins (reads as passing behind the photo) plus role-anchored
     // text — title/year above the rule, small caption below it.
-    chain.push(lockupLineFilter(step.width, step.height, false));
+    chain.push(featherLineFilter(step));
     chain.push(...lockupTextFilters(step));
   } else {
     // Captions are baked into the slide so they survive concat/xfade unchanged.
@@ -482,6 +482,41 @@ function floatingCardGalleryFilter(step: RenderSlideStep): string {
   ].join(";");
 }
 
+/** The sharp centre print of moving_background_echo: the photo at its OWN aspect inside
+ *  a thin white border, fitted to the old 0.38w × 0.78h box for portraits and allowed
+ *  up to 0.56w wide for landscapes. The old filter padded every photo out to that
+ *  portrait box in white, so a landscape photo became a small picture on a large white
+ *  card. Unknown source size keeps the old box. */
+export function echoHeroBox(step: RenderSlideStep): { innerW: number; innerH: number; border: number; y: number } {
+  const { width: w, height: h } = step;
+  const border = Math.max(2, 2 * Math.round((h * 0.012) / 2));
+  // A bottom caption's text starts near h - h/12 - text_h (≈0.875h): a print centred at
+  // 0.78h tall reaches 0.89h and sits under the words. With one, the print is shorter
+  // and its bottom edge lands at 0.84h instead.
+  const bottomCaption = (step.captions ?? []).some((c) => c.position !== "center" && c.position !== "top_center");
+  const boxH = Math.round(h * (bottomCaption ? 0.74 : 0.78));
+  const place = (outerH: number) => bottomCaption ? Math.round(h * 0.84) - outerH : Math.round((h - outerH) / 2);
+  if (!step.srcWidth || !step.srcHeight) {
+    const innerH = boxH - 2 * border;
+    return { innerW: Math.round(w * 0.38) - 2 * border, innerH, border, y: place(boxH) };
+  }
+  const ar = step.srcWidth / step.srcHeight;
+  const maxW = Math.round(w * (ar >= 1 ? 0.56 : 0.38)) - 2 * border;
+  const maxH = boxH - 2 * border;
+  // Floor to even, so rounding can never push the print past its box.
+  const innerW = 2 * Math.floor(Math.min(maxW, maxH * ar) / 2);
+  const innerH = 2 * Math.floor(innerW / ar / 2);
+  return { innerW, innerH, border, y: place(innerH + 2 * border) };
+}
+
+/** The blurred canvas behind the echoes: washed out and light (the default), or sunk
+ *  dark for a night scene — params.tone, the one choice a recipe gets here. */
+export function echoCanvasGrade(step: RenderSlideStep): string {
+  return step.rendererParams?.tone === "dark"
+    ? "eq=brightness=-0.22:contrast=0.9:saturation=0.55"
+    : "eq=brightness=0.24:contrast=0.66:saturation=0.35";
+}
+
 // The center photograph stays sharp while two enlarged, blurred echoes move
 // behind it in opposite directions. This matches the common studio-slideshow
 // depth cue without needing extra background assets.
@@ -489,24 +524,23 @@ function movingBackgroundEchoFilter(step: RenderSlideStep): string {
   const { width: w, height: h, fps, duration } = step;
   const echoW = Math.round(w * 0.58);
   const echoH = Math.round(h * 0.9);
-  const heroW = Math.round(w * 0.38);
-  const heroH = Math.round(h * 0.78);
+  const { innerW, innerH, border, y: heroY } = echoHeroBox(step);
   const p = `min(t/${duration.toFixed(4)},1)`;
   const ease = `(${p}*${p}*(3-2*${p}))`;
 
   return [
     "split=4[me_bg][me_left_src][me_right_src][me_hero_src]",
     `[me_bg]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},` +
-      "gblur=sigma=42,eq=brightness=0.24:contrast=0.66:saturation=0.35[me_canvas]",
+      `gblur=sigma=42,${echoCanvasGrade(step)}[me_canvas]`,
     `[me_left_src]scale=${echoW}:${echoH}:force_original_aspect_ratio=increase,crop=${echoW}:${echoH},` +
       "gblur=sigma=18,format=rgba,colorchannelmixer=aa=0.22[me_left]",
     `[me_right_src]scale=${echoW}:${echoH}:force_original_aspect_ratio=increase,crop=${echoW}:${echoH},` +
       "gblur=sigma=18,format=rgba,colorchannelmixer=aa=0.22[me_right]",
-    `[me_hero_src]scale=${heroW}:${heroH}:force_original_aspect_ratio=decrease,` +
-      `pad=${heroW}:${heroH}:(ow-iw)/2:(oh-ih)/2:color=white,format=rgba[me_hero]`,
+    `[me_hero_src]scale=${innerW}:${innerH}:force_original_aspect_ratio=decrease,` +
+      `pad=${innerW + 2 * border}:${innerH + 2 * border}:(ow-iw)/2:(oh-ih)/2:color=white,format=rgba[me_hero]`,
     `[me_canvas][me_left]overlay=x='-${Math.round(echoW * 0.42)}+42*${ease}':y='(H-h)/2'[me_l]`,
     `[me_l][me_right]overlay=x='W-w+${Math.round(echoW * 0.42)}-42*${ease}':y='(H-h)/2'[me_lr]`,
-    `[me_lr][me_hero]overlay=x='(W-w)/2':y='(H-h)/2',fps=${fps},format=yuv420p`,
+    `[me_lr][me_hero]overlay=x='(W-w)/2':y=${heroY},fps=${fps},format=yuv420p`,
   ].join(";");
 }
 

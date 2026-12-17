@@ -13,6 +13,68 @@
     }
   },
   "looks": {
+    "opening_studio_mat": {
+      "intent": "the studio print: the first photograph matted in white like a proof, the names under it on the mat",
+      "layout": "full_bleed_quote",
+      "layoutOverrides": {
+        "textSlots": {
+          "quote": {
+            "x": 260,
+            "y": 918,
+            "width": 1400,
+            "height": 100,
+            "sizePx": 44,
+            "color": "#343438"
+          }
+        },
+        "panels": [
+          {
+            "id": "mat_top",
+            "type": "rect",
+            "x": 0,
+            "y": 0,
+            "width": 1920,
+            "height": 90,
+            "color": "#FFFFFF",
+            "opacity": 1
+          },
+          {
+            "id": "mat_bottom",
+            "type": "rect",
+            "x": 0,
+            "y": 900,
+            "width": 1920,
+            "height": 180,
+            "color": "#FFFFFF",
+            "opacity": 1
+          },
+          {
+            "id": "mat_left",
+            "type": "rect",
+            "x": 0,
+            "y": 0,
+            "width": 90,
+            "height": 1080,
+            "color": "#FFFFFF",
+            "opacity": 1
+          },
+          {
+            "id": "mat_right",
+            "type": "rect",
+            "x": 1830,
+            "y": 0,
+            "width": 90,
+            "height": 1080,
+            "color": "#FFFFFF",
+            "opacity": 1
+          }
+        ]
+      },
+      "photoTreatment": {
+        "saturation": 0.92,
+        "brightness": 0.03
+      }
+    },
     "gallery_matte_plate": {
       "intent": "wordless gallery matte beat, wearing this recipe's own frame",
       "layout": "gallery_matte_hero",
@@ -346,7 +408,7 @@
           "Mình sắp về chung một nhà · {{bride}} & {{groom}}"
         ]
       },
-      "look": "full_bleed_quote_studio"
+      "look": "opening_studio_mat"
     },
     {
       "id": "s02_centered_portrait",

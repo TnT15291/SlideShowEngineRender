@@ -21,16 +21,32 @@
       }
     },
     "full_bleed_quote_edge": {
-      "intent": "the full-bleed quote beat — a frame would render nothing over a full bleed, so the type and the grade carry it",
+      "intent": "the edge: a teal column down the right of the photograph, the names ranged left in it",
       "layout": "full_bleed_quote",
       "layoutOverrides": {
         "textSlots": {
           "quote": {
-            "sizePx": 70,
-            "y": 770,
-            "height": 232
+            "sizePx": 64,
+            "y": 400,
+            "height": 280,
+            "x": 1330,
+            "width": 494,
+            "align": "left",
+            "color": "#FFFFFF"
           }
-        }
+        },
+        "panels": [
+          {
+            "id": "edge_column",
+            "type": "rect",
+            "x": 1280,
+            "y": 0,
+            "width": 640,
+            "height": 1080,
+            "color": "#2E6F6A",
+            "opacity": 0.9
+          }
+        ]
       },
       "photoTreatment": {
         "contrast": 1.06,

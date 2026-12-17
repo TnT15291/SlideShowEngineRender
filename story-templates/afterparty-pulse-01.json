@@ -344,6 +344,9 @@
   "scenes": [
     {
       "id": "s01_entrance",
+      "params": {
+        "tone": "dark"
+      },
       "effect": "moving_background_echo",
       "signature": true,
       "durationRole": "build",

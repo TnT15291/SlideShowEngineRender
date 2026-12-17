@@ -27,6 +27,10 @@
 //                        long — authors owe the repeats at least two variants
 //   face_safe_motion     a hardcoded zoom on a portrait slot overrides the subject-
 //                        aware planner, and a zoomed portrait crop starts at the head
+//   effect_params        a single-photo effect only gets the params it reads
+//                        (engineCapabilities EFFECT_PARAMS); a bad value there is an error,
+//                        params on any other single-photo effect are dropped by the build,
+//                        which the author should hear about (warning)
 //   copy_language        recipes are authored in Vietnamese and an English film is made
 //                        by REWRITING them (lib/recipeCopyPolicy.mjs runs writeRecipeCopy
 //                        only for language "en"), so English-authored copy has no rewrite
@@ -46,7 +50,7 @@ import {
   SCENE_PHOTO_COVERAGE_MIN, SCENE_PHOTO_COVERAGE_MIN_TEXTED, CANVAS_BG_MIN_LUMA,
 } from "./thresholds.mjs";
 import {
-  HYBRID_RENDERER, MONTAGE_EFFECTS, MONTAGE_SLOT, photoDemand,
+  EFFECT_PARAMS, HYBRID_RENDERER, MONTAGE_EFFECTS, MONTAGE_SLOT, SINGLE_PHOTO_EFFECTS, effectParamErrors, photoDemand,
 } from "../engineCapabilities.mjs";
 import { resolveScene, resolveTemplate, visualSignature } from "../lookResolver.mjs";
 
@@ -168,6 +172,25 @@ export function evaluateStoryTemplate(template, { library, profile = "authored" 
       if (alternative?.look && !template.looks?.[alternative.look]) {
         errors.push(finding("look_reachable", scene.id,
           `${label} names unknown look '${alternative.look}'`));
+      }
+    }
+  }
+
+  // -- effect_params --------------------------------------------------------------
+  // Four recipes opened on dark_feather and could not tell it anything, so all four
+  // opened on the same frame. The params they may now pass are checked here; the ones
+  // the build has always silently dropped are at least said out loud.
+  for (const scene of template.scenes ?? []) {
+    const forms = [["", scene], ...(scene.repeatable?.variants ?? []).map((v, i) => [` (repeat variant ${i + 1})`, { ...scene, ...v }])];
+    for (const [label, form] of forms) {
+      if (!form.params || !SINGLE_PHOTO_EFFECTS.has(form.effect)) continue;
+      if (EFFECT_PARAMS[form.effect]) {
+        for (const detail of effectParamErrors(form.effect, form.params)) {
+          errors.push(finding("effect_params", scene.id, `${form.effect}${label}: ${detail}`));
+        }
+      } else if (Object.keys(form.params).length) {
+        warnings.push(finding("effect_params", scene.id,
+          `${form.effect}${label} params ${JSON.stringify(form.params)} are never passed to the renderer — ${form.effect} reads no params`));
       }
     }
   }

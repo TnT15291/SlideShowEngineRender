@@ -22,16 +22,32 @@
       }
     },
     "full_bleed_quote_gutter": {
-      "intent": "the full-bleed quote beat — a frame would render nothing over a full bleed, so the type and the grade carry it",
+      "intent": "the cover: an ink-black column down the left of the photograph, the names large in it",
       "layout": "full_bleed_quote",
       "layoutOverrides": {
         "textSlots": {
           "quote": {
             "sizePx": 72,
-            "y": 764,
-            "height": 240
+            "y": 360,
+            "height": 340,
+            "x": 110,
+            "width": 470,
+            "align": "left",
+            "color": "#FFFFFF"
           }
-        }
+        },
+        "panels": [
+          {
+            "id": "cover_column",
+            "type": "rect",
+            "x": 0,
+            "y": 0,
+            "width": 640,
+            "height": 1080,
+            "color": "#17171B",
+            "opacity": 0.88
+          }
+        ]
       },
       "photoTreatment": {
         "contrast": 1.12

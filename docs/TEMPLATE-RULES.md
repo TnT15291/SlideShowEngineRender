@@ -17,6 +17,7 @@ tương ứng một lỗi đã nhìn thấy trên màn hình — không phải l
 | 10 | Look đè lên hình học không hợp lệ | Override chỉ được sửa slot đã có (không thêm/xoá/đổi tên), ảnh không được lệch khỏi canvas quá nửa, chữ phải nằm trong safe margin, ảnh không được che >20% một text slot; look khai mà không dùng, hoặc hai look ra cùng một khung, là warning | `look_overrides` |
 | 11 | Look trỏ vào hư vô | `scene.look`, `muteFallback.look`, `variant.look` phải trỏ tới look recipe có khai | `look_reachable` |
 | 12 | Stand-in mập mờ | `muteFallback`/variant chỉ được khai `look` HOẶC `layout`, không cả hai | `look_fallback_shape` |
+| 13 | Cùng một cảnh mở ở nhiều recipe | `scene.params` của hiệu ứng ảnh đơn phải hợp lệ theo `EFFECT_PARAMS`; params trên hiệu ứng không đọc chúng là warning | `effect_params` |
 
 Ngưỡng số nằm ở `scripts/lib/rules/thresholds.mjs` (khối "story-template authoring
 rules"). Logic check ở `scripts/lib/rules/templateRules.mjs`.
@@ -129,6 +130,57 @@ backdrop không phải `photo`. Khối `closing` trên cảnh không phải cả
 Kiểm tra bằng mắt: `npm run audit:recipe-similarity -- --project <dir> --positions closing`
 render cảnh kết của mọi recipe trên cùng bộ ảnh và báo cặp trùng. Hãy thử với **cả** một bộ
 có ảnh hero ngang lẫn một bộ có ảnh hero dọc.
+
+### Cảnh mở — `params` của hiệu ứng và `panels` của look (2026-12-17)
+
+Cùng bài render đó: 17/300 cặp có cảnh mở SSIM ≥ 0.9, chia làm 3 cụm. Mỗi cụm là một hiệu
+ứng/layout được dùng y nguyên ở nhiều recipe: `dark_feather` ×4, `full_bleed_quote` ×5,
+`moving_background_echo` ×2. Cả ba chỗ giờ đều có núm để recipe tự xoay:
+
+**Hiệu ứng ảnh đơn đọc `scene.params`** (bảng `EFFECT_PARAMS` trong `engineCapabilities.mjs`).
+Hiện chỉ có hai hiệu ứng:
+
+| Hiệu ứng | Param | Tác dụng |
+|---|---|---|
+| `dark_feather` | `background` `#rrggbb` | màu mà viền ảnh tan vào (mặc định: đen) |
+| | `scale` 0.5–1 | cỡ ảnh so với mặc định |
+| | `align` `left\|center\|right` | ảnh lệch một bên; chữ và đường kẻ chuyển sang bên còn lại |
+| `moving_background_echo` | `tone` `light\|dark` | nền mờ phía sau sáng (mặc định) hay tối |
+
+Không khai `params` thì filter giữ y hệt bản cũ, từng byte. Renderer đọc lỏng: giá trị sai
+được coi như không khai, không làm hỏng lượt render. Chặn là việc của lint.
+`moving_background_echo` giờ in ảnh đúng tỷ lệ gốc của ảnh, thay vì nhét ảnh vào một thẻ
+trắng khổ dọc. Khi có phụ đề dưới, ảnh được nâng lên, nằm trên dải chữ.
+
+Luật lint `effect_params`:
+- Param sai trên hiệu ứng có trong bảng là **lỗi**.
+- `params` trên một hiệu ứng ảnh đơn **không** có trong bảng là **warning**: bản build chưa
+  bao giờ chuyển chúng cho renderer. Lúc viết, 9 cảnh ở 6 recipe dính warning này (`still`,
+  `photo_strip_up`). Hành vi của chúng không đổi; chúng chỉ được nêu ra.
+
+**Look có thể thay `panels` của layout** (`layoutOverrides.panels`). `full_bleed_quote` có
+sẵn một dải phủ đáy. Một look có thể thay hẳn danh sách đó, ví dụ thành cột bên trái, dải
+trên, thẻ góc hay viền mat:
+
+```jsonc
+"full_bleed_quote_gutter": {
+  "layout": "full_bleed_quote",
+  "layoutOverrides": {
+    "panels": [{ "x": 0, "y": 0, "width": 640, "height": 1080, "color": "#17171B", "opacity": 0.88 }],
+    "textSlots": { "quote": { "x": 110, "y": 360, "width": 470, "height": 340, "align": "left" } }
+  }
+}
+```
+
+Panel không tốn ảnh. Luật V9 (`validatePanels`) chặn những panel mà renderer không vẽ được:
+- tọa độ không phải số, hoặc nằm ngoài canvas;
+- màu sai định dạng;
+- `opacity` ngoài khoảng 0..1;
+- `z` khác `"over_photos"`.
+
+Nhớ chuyển ô chữ vào trong panel mới: V9 không kiểm tra chuyện đó.
+
+Kiểm tra: `npm run audit:recipe-similarity -- --project <dir> --positions opening`.
 
 ## Ghi chú layout library
 

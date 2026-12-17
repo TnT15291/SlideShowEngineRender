@@ -49,7 +49,11 @@ function cacheKey(step: RenderSlideStep): string {
     // else in this key describes the step; nothing in it describes the filter graph that
     // drew the pixels, so a cached slide happily outlives a fix to how it was drawn.
     //   2: contain-padding no longer flattens to black bars (buildLayerSceneCommand.ts)
-    cacheVersion: 2,
+    //   3: dark_feather reads params (background/scale/align) — the key held them, but
+    //      not the code that now draws them
+    //   4: moving_background_echo prints the photo at its own aspect instead of padding it
+    //      white into a portrait card, and lifts it clear of a bottom caption (echoHeroBox)
+    cacheVersion: 4,
     ...(step.renderer === "blender" ? { rendererRevision: 4 } : {}),
     renderer: step.renderer, template: step.rendererTemplate, params: step.rendererParams,
     // The focal point is an input, not a derivative of the file: re-analysing a photo moves

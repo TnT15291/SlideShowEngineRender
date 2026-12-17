@@ -333,6 +333,11 @@
   "scenes": [
     {
       "id": "s01_open",
+      "params": {
+        "background": "#1C1610",
+        "align": "left",
+        "scale": 0.8
+      },
       "effect": "dark_feather",
       "durationRole": "calm",
       "transitionRole": "calm",
