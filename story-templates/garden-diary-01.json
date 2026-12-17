@@ -116,15 +116,15 @@
       }
     },
     "p2_inset_card": {
-      "intent": "Diary's own inset: a taped snapshot low on the left, where modern-teal keeps the same primitive's white card bottom-right (the two were one frame, SSIM 0.94).",
+      "intent": "Diary's own inset: the primitive's corner card, taped in like a snapshot (diary_tape). It was moved low-left once to part from modern-teal and covered the bride in a repeat's photo; teal now lays the duo out as a magazine page instead.",
       "layout": "inset_card_hero",
       "layoutOverrides": {
         "photoSlots": {
           "inset": {
-            "x": 160,
-            "y": 560,
-            "width": 600,
-            "height": 420,
+            "x": 1220,
+            "y": 610,
+            "width": 500,
+            "height": 380,
             "frame": "diary_tape"
           }
         }

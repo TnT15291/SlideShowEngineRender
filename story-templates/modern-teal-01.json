@@ -155,15 +155,26 @@
       }
     },
     "p2_inset_card": {
-      "intent": "Phase 2 adoption of inset_card_hero for s84_photo_duo.",
+      "intent": "Teal's own duo: a magazine page, the main photo and a white-carded second on the dark wall, where garden-diary keeps the same primitive full-bleed with a taped snapshot (the two were one frame, SSIM 0.82).",
       "layout": "inset_card_hero",
       "layoutOverrides": {
+        "background": {
+          "type": "solid",
+          "color": "#1C2B30"
+        },
         "photoSlots": {
+          "bg": {
+            "x": 120,
+            "y": 110,
+            "width": 1060,
+            "height": 860,
+            "frame": "edge_soft"
+          },
           "inset": {
-            "x": 1240,
-            "y": 630,
-            "width": 480,
-            "height": 370
+            "x": 1300,
+            "y": 230,
+            "width": 460,
+            "height": 620
           }
         }
       }
@@ -782,7 +793,7 @@
         },
         {
           "slot": "inset",
-          "orient": "any",
+          "orient": "portrait",
           "quality": "best"
         }
       ]
