@@ -155,8 +155,12 @@ trắng khổ dọc. Khi có phụ đề dưới, ảnh được nâng lên, n�
 Luật lint `effect_params`:
 - Param sai trên hiệu ứng có trong bảng là **lỗi**.
 - `params` trên một hiệu ứng ảnh đơn **không** có trong bảng là **warning**: bản build chưa
-  bao giờ chuyển chúng cho renderer. Lúc viết, 9 cảnh ở 6 recipe dính warning này (`still`,
-  `photo_strip_up`). Hành vi của chúng không đổi; chúng chỉ được nêu ra.
+  bao giờ chuyển chúng cho renderer. Hiện chưa recipe nào dính.
+- Cảnh **hybrid** (`renderer` + `template`) không thuộc luật này. `effect: "still"` của
+  chúng chỉ là nhãn giữ chỗ; nhánh hybrid chuyển **nguyên** `params` cho template Remotion/Blender
+  (`checker_mosaic` đọc `columns`/`rows`, `glass_frame` đọc `tint`, `kinetic_typography` đọc
+  `title`/`subtitle`/`color`…). Hiệu ứng dải ảnh (`photo_strip_*`, `film_roll_*`) cũng nhận
+  `params` (`position`). Bản đầu của luật này nhìn nhầm nhãn `still` nên báo sai 7 cảnh hybrid.
 
 **Look có thể thay `panels` của layout** (`layoutOverrides.panels`). `full_bleed_quote` có
 sẵn một dải phủ đáy. Một look có thể thay hẳn danh sách đó, ví dụ thành cột bên trái, dải

@@ -600,6 +600,13 @@ test("a two-song Vietnamese job keeps both tracks and puts no English on screen"
   // 190 + 255 with one 2s crossfade eaten at the joint.
   assert.equal(timeline.recipeDecisions.musicEdit.sourceDuration, 443);
 
+  // A hybrid scene's effect is the "still" placeholder, but its params are the template's
+  // and must arrive whole: s09_checker_mosaic asks for an 8x5 board, not the default.
+  const mosaic = timeline.slides.find((slide) => slide.template === "checker_mosaic");
+  assert.ok(mosaic, "the recipe's checker_mosaic signature scene should be built");
+  assert.equal(mosaic.params.columns, 8);
+  assert.equal(mosaic.params.rows, 5);
+
   const visible = timeline.slides.flatMap((slide) => [
     ...(slide.captions || []).map((caption) => caption.text),
     ...(slide.layers || []).filter((layer) => layer.type === "text").map((layer) => layer.text),

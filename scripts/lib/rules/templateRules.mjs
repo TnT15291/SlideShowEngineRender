@@ -30,7 +30,9 @@
 //   effect_params        a single-photo effect only gets the params it reads
 //                        (engineCapabilities EFFECT_PARAMS); a bad value there is an error,
 //                        params on any other single-photo effect are dropped by the build,
-//                        which the author should hear about (warning)
+//                        which the author should hear about (warning). A hybrid scene
+//                        (renderer + template) is not one: its effect is the "still"
+//                        placeholder and its params go whole to the Remotion/Blender template
 //   copy_language        recipes are authored in Vietnamese and an English film is made
 //                        by REWRITING them (lib/recipeCopyPolicy.mjs runs writeRecipeCopy
 //                        only for language "en"), so English-authored copy has no rewrite
@@ -184,6 +186,9 @@ export function evaluateStoryTemplate(template, { library, profile = "authored" 
     const forms = [["", scene], ...(scene.repeatable?.variants ?? []).map((v, i) => [` (repeat variant ${i + 1})`, { ...scene, ...v }])];
     for (const [label, form] of forms) {
       if (!form.params || !SINGLE_PHOTO_EFFECTS.has(form.effect)) continue;
+      // applyStoryTemplate's hybrid branch runs before the single-photo one and hands the
+      // template every param (checker_mosaic reads columns, glass_frame tint, ...).
+      if (form.renderer && form.template) continue;
       if (EFFECT_PARAMS[form.effect]) {
         for (const detail of effectParamErrors(form.effect, form.params)) {
           errors.push(finding("effect_params", scene.id, `${form.effect}${label}: ${detail}`));

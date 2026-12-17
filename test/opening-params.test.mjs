@@ -113,10 +113,22 @@ test("lint: bad params on a reading effect are errors; params a non-reading effe
   assert.equal(errs.length, 1);
   assert.match(errs[0].detail, /dark_feather: background 'lacquer'/);
   const dropped = structuredClone(recipe);
-  const still = dropped.scenes.find((s) => s.effect === "still") || dropped.scenes[1];
+  const still = dropped.scenes[1];
   Object.assign(still, { effect: "still", params: { title: "x" } });
+  delete still.renderer; delete still.template;
   const warns = evaluateStoryTemplate(dropped, { library }).warnings.filter((f) => f.check === "effect_params");
-  assert.ok(warns.some((w) => /never passed to the renderer/.test(w.detail)));
+  assert.ok(warns.some((w) => w.id === still.id && /never passed to the renderer/.test(w.detail)));
+});
+
+test("lint: a hybrid scene's params are the template's, not dropped — no effect_params warning", () => {
+  // effect "still" is only the placeholder the schema requires; applyStoryTemplate's hybrid
+  // branch hands the Remotion template every param. All seven hybrid scenes that carry
+  // params today are read (columns/rows, tint, name, title/subtitle/color, heroIndex, ...).
+  const recipe = JSON.parse(fs.readFileSync(path.join(root, "story-templates", "modern-teal-01.json"), "utf8"));
+  const hybrid = recipe.scenes.find((s) => s.renderer && s.template && s.params);
+  assert.ok(hybrid, "modern-teal keeps a hybrid scene with params (s03_circle, glass_frame tint)");
+  const warns = evaluateStoryTemplate(recipe, { library }).warnings.filter((f) => f.check === "effect_params");
+  assert.deepEqual(warns, []);
 });
 
 test("a look may replace a layout's panels, which moves the scrim and costs no photo", () => {
