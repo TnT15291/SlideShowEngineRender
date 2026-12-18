@@ -38,13 +38,18 @@
       }
     },
     "journey_duo_diary": {
-      "intent": "the journey pair drawn in from the margins, the smaller frame tucked close against the larger one",
+      "intent": "the journey pair taped into the left page of a kraft scrapbook, both prints slightly askew, the words written on the right page",
       "layout": "journey_duo",
       "frame": "diary_tape",
       "layoutOverrides": {
+        "background": { "type": "solid", "color": "#C8B496" },
         "photoSlots": {
-          "wide": { "x": 650, "y": 110, "width": 980, "height": 540 },
-          "accent": { "x": 1330, "y": 430, "width": 390, "height": 540 }
+          "wide": { "x": 170, "y": 140, "width": 960, "height": 560, "rotation": -2.5 },
+          "accent": { "x": 880, "y": 470, "width": 360, "height": 480, "rotation": 4 }
+        },
+        "textSlots": {
+          "heading": { "x": 1290, "y": 360, "width": 530, "height": 110 },
+          "caption": { "x": 1295, "y": 490, "width": 500, "height": 90 }
         }
       }
     },
