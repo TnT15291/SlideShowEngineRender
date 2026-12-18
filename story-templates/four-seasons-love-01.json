@@ -482,7 +482,7 @@
           "preferVariety": true
         }
       ],
-      "captionPattern": "{{yearsTogether}} NĂM · BỐN MÙA · MỘT TÌNH YÊU",
+      "captionPattern": ["{{yearsTogether}} NĂM · BỐN MÙA · MỘT TÌNH YÊU", "BỐN MÙA · MỘT TÌNH YÊU", "QUA BỐN MÙA · VẪN MỘT TÌNH YÊU"],
       "params": {
         "background": "#3B332B"
       }

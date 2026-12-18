@@ -367,7 +367,7 @@
         }
       ],
       "text": {
-        "heading": "{{meetingPlace}}",
+        "heading": ["{{meetingPlace}}", "Góc phố quen", "Thành phố của mình"],
         "caption": [
           "Thành phố nơi câu chuyện bắt đầu.",
           "Nơi những con đường quen thuộc trở thành một phần câu chuyện."
@@ -379,13 +379,13 @@
           {
             "text": {
               "heading": "Những buổi hẹn",
-              "body": "Cà phê vỉa hè, con phố quen, và một người luôn chờ."
+              "caption": "Cà phê vỉa hè, con phố quen, và một người luôn chờ."
             }
           },
           {
             "text": {
               "heading": "Dạo phố",
-              "body": "Cứ đi cùng nhau, đường nào cũng hoá thành kỷ niệm."
+              "caption": "Cứ đi cùng nhau, đường nào cũng hoá thành kỷ niệm."
             }
           }
         ]

@@ -548,8 +548,8 @@
         }
       ],
       "text": {
-        "heading": "Từ {{meetingPlace}} đến hôm nay",
-        "caption": "{{yearsTogether}} năm của những chuyến đi, tiếng cười và trưởng thành bên nhau."
+        "heading": ["Từ {{meetingPlace}} đến hôm nay", "Từ ngày đầu đến hôm nay", "Từ lần đầu gặp đến hôm nay"],
+        "caption": ["{{yearsTogether}} năm của những chuyến đi, tiếng cười và trưởng thành bên nhau.", "Bao năm tháng của những chuyến đi, tiếng cười và trưởng thành bên nhau.", "Những chuyến đi, những tiếng cười, và cùng nhau trưởng thành."]
       },
       "muteFallback": {
         "photoSlots": [

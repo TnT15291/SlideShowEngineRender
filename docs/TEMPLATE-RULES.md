@@ -18,6 +18,7 @@ tương ứng một lỗi đã nhìn thấy trên màn hình — không phải l
 | 11 | Look trỏ vào hư vô | `scene.look`, `muteFallback.look`, `variant.look` phải trỏ tới look recipe có khai | `look_reachable` |
 | 12 | Stand-in mập mờ | `muteFallback`/variant chỉ được khai `look` HOẶC `layout`, không cả hai | `look_fallback_shape` |
 | 13 | Cùng một cảnh mở ở nhiều recipe | `scene.params` của hiệu ứng ảnh đơn phải hợp lệ theo `EFFECT_PARAMS`; params trên hiệu ứng không đọc chúng là warning | `effect_params` |
+| 14 | Câu thủng lỗ ("Từ  đến hôm nay") | Brief có thể bỏ trống `{{meetingPlace}}` / `{{yearsTogether}}` và không có chữ trung tính nào thay được. Trường chữ nào (`text.*`, `captionPattern`, ở cảnh gốc, variant, muteFallback) có câu cần token đó thì phải có thêm ít nhất một biến thể không cần. Lúc build, `completableVariants` (scripts/lib/copyVariants.mjs) bỏ câu brief không điền đủ, và ưu tiên câu nhắc đến điều khách đã nhập | `optional_token` |
 
 Ngưỡng số nằm ở `scripts/lib/rules/thresholds.mjs` (khối "story-template authoring
 rules"). Logic check ở `scripts/lib/rules/templateRules.mjs`.

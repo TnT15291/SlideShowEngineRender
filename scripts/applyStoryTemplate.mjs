@@ -28,7 +28,7 @@ import { loadLedger, active, applyToStoryboard, applyToTimeline } from "./lib/di
 import { fitScale, describeFit } from "./lib/pacing.mjs";
 import { scenePhotoCount } from "./lib/scenePhotoCount.mjs";
 import { validateMusicAnalysis } from "./lib/musicAnalysis.mjs";
-import { hashSeed, pickVariant as pickVariantFor } from "./lib/copyVariants.mjs";
+import { completableVariants, hashSeed, pickVariant as pickVariantFor } from "./lib/copyVariants.mjs";
 import { createTemplateTheme } from "./lib/templateTheme.mjs";
 import {
   buildPhotoAssignmentRequests,
@@ -256,9 +256,13 @@ function fillParams(params = {}) {
 // lib/copyVariants.mjs) — stable across re-renders of the SAME brief, different
 // across different couples. A plain string/object value (every scene authored
 // before this existed) passes through unchanged.
+// Lines this brief cannot complete (an {{meetingPlace}} the couple never gave) are
+// dropped BEFORE the pick, and lines naming what they did give are preferred — see
+// completableVariants. The lint (optional_token) makes every such field carry a line
+// that needs no optional token, so the pick never comes back empty on a real recipe.
 const customerSeed = hashSeed(`${tokens.bride}|${tokens.groom}|${tokens.date}`);
 function pickVariant(value, key = "") {
-  return pickVariantFor(value, customerSeed, key);
+  return pickVariantFor(completableVariants(value, tokens), customerSeed, key);
 }
 
 const contentFile = path.resolve(root, `${analysisDir}/photo_content.json`);

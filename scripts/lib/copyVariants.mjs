@@ -32,3 +32,37 @@ export function pickVariant(value, seed, key = "") {
   const fieldSeed = key ? hashSeed(`${seed}:${key}`) : seed;
   return value[fieldSeed % value.length];
 }
+
+// Tokens a brief may leave out with nothing to put in their place. The others
+// ({{bride}}, {{date}}, …) fall back to a neutral phrase in applyStoryTemplate, but
+// there is no neutral meeting place or number of years: filled with "", they leave a
+// hole in the middle of a sentence ("Từ  đến hôm nay", " năm của những chuyến đi").
+export const OPTIONAL_TOKENS = Object.freeze(["meetingPlace", "yearsTogether"]);
+
+const TOKEN = /\{\{(\w+)\}\}/g;
+
+/** The token names a copy line uses, in order. */
+export function tokensIn(text) {
+  return typeof text === "string" ? [...text.matchAll(TOKEN)].map((m) => m[1]) : [];
+}
+
+/** Narrow a copy field to the lines this brief can complete, before a variant is picked.
+ *  `tokens` maps token name → value; a line naming a token whose value is empty can
+ *  only ship with a hole in it, so it is dropped. Among the lines that survive, those
+ *  that name an OPTIONAL token are preferred: the couple told us where they met, so the
+ *  film says it, instead of shipping the generic line half the time. A field left with
+ *  no line returns "", which every caller already treats as "no copy here".
+ *
+ *  Only string entries are judged; an object entry ({ value, ... }) passes, and its own
+ *  `value` is narrowed when the caller picks inside it. When every line can be
+ *  completed and none names an optional token, the field comes back unchanged, so
+ *  the pick (and the film) is the same as before this existed. */
+export function completableVariants(value, tokens) {
+  const lines = Array.isArray(value) ? value : [value];
+  const completable = lines.filter((line) => tokensIn(line).every((name) => tokens[name]));
+  if (!completable.length) return "";
+  const personal = completable.filter((line) => tokensIn(line).some((name) => OPTIONAL_TOKENS.includes(name)));
+  const chosen = personal.length ? personal : completable;
+  if (!Array.isArray(value)) return chosen[0];
+  return chosen.length === value.length ? value : chosen;
+}

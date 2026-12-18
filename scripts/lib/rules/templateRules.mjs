@@ -38,6 +38,9 @@
 //                        by REWRITING them (lib/recipeCopyPolicy.mjs runs writeRecipeCopy
 //                        only for language "en"), so English-authored copy has no rewrite
 //                        step on the default vi path — it just ships in the wrong language
+//   optional_token       "Từ {{meetingPlace}} đến hôm nay" shipped as "Từ  đến hôm nay" on
+//                        a brief that never named the place: a field needing an optional
+//                        token must also carry a line that needs none
 //
 // TWO PROFILES, ONE RULE SET. `profile: "composed"` judges a storyboard that
 // composeStoryboard.mjs GENERATED (premium node 8, and lite through the same composer)
@@ -47,6 +50,7 @@
 // and which nothing downstream would read anyway: see AUTHORING_ONLY below. Skipping is
 // per-rule and stated, so the two profiles cannot silently drift apart.
 import { hasEnglishCopy, inspectCaptionLanguage } from "../captionLanguage.mjs";
+import { OPTIONAL_TOKENS, tokensIn } from "../copyVariants.mjs";
 import {
   TEMPLATE_MIN_SCENES, TEMPLATE_MIN_DISTINCT_LOOKS, TEMPLATE_MIN_REPEATABLE_SCENES,
   TEMPLATE_MAX_PHOTOLESS_SCENES, SLOT_AREA_FLOOR, SLOT_AREA_FLOOR_GRID,
@@ -118,9 +122,13 @@ const isBody = (scene, index, scenes) =>
  *                      scenes of a six-photograph job demands something the input cannot
  *                      supply. The distinct-looks half of scene_variety still runs, scaled
  *                      to the film's own length — see below.
+ *   optional_token     asks an AUTHOR for a stand-in line. Composed copy is written for one
+ *                      job's own brief, and the build's completableVariants still drops any
+ *                      line that brief cannot complete, so a composed film never ships a hole.
  */
 const AUTHORING_ONLY = new Set([
   "repeat_depth", "mute_fallback", "signature_hybrid_min", "copy_language", "scene_count_min",
+  "optional_token",
 ]);
 
 /**
@@ -407,6 +415,36 @@ export function evaluateStoryTemplate(template, { library, profile = "authored" 
     errors.push(finding("copy_language", null,
       `${englishCopy.length} authored copy string(s) contain English (${copyLanguage.signals.enWords} aggregate English words). `
       + `Recipes are authored in Vietnamese; an English film comes from writeRecipeCopy.mjs rewriting them`));
+  }
+
+  // -- optional_token --------------------------------------------------------------
+  // A brief may leave {{meetingPlace}} / {{yearsTogether}} out, and there is no neutral
+  // word to put in their place. The build drops a line it cannot complete
+  // (copyVariants.completableVariants); a field whose EVERY line needs one is then left
+  // with no words at all. So each such field must also carry a line that needs none.
+  if (runs("optional_token")) {
+    const linesOf = (value) => Array.isArray(value) ? value.flatMap(linesOf)
+      : value && typeof value === "object" ? linesOf(value.value)
+        : typeof value === "string" ? [value] : [];
+    const needsOptional = (line) => tokensIn(line).some((name) => OPTIONAL_TOKENS.includes(name));
+    for (const scene of scenes) {
+      const sources = [["", scene], ["muteFallback ", scene.muteFallback],
+        ...(scene.repeatable?.variants ?? []).map((v, i) => [`variant ${i} `, v])];
+      for (const [where, source] of sources) {
+        if (!source) continue;
+        const fields = [...Object.entries(source.text ?? {}).map(([slot, v]) => [`text.${slot}`, v]),
+          ["captionPattern", source.captionPattern]];
+        for (const [field, value] of fields) {
+          const lines = linesOf(value);
+          const holed = lines.filter(needsOptional);
+          if (holed.length && holed.length === lines.length) {
+            errors.push(finding("optional_token", scene.id,
+              `${where}${field} "${holed[0]}" needs {{${tokensIn(holed[0]).find((n) => OPTIONAL_TOKENS.includes(n))}}}, `
+              + `which a brief may omit; add a variant line that does not, or the scene ships with no ${field}`));
+          }
+        }
+      }
+    }
   }
 
   return {
