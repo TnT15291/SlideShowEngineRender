@@ -202,9 +202,15 @@ export const EFFECT_PARAMS = {
   },
   // Both drew one fixed picture whatever recipe asked: two recipes given the same photo
   // rendered the same frame (SSIM 0.995 tilt_shift, 0.93 portrait_reflection).
+  // background turns the frame into a matted print on that colour (src tiltPrintParams);
+  // mat/size/tilt only shape that print.
   tilt_shift: {
     axis: { type: "enum", values: ["horizontal", "vertical"] },
     blur: { type: "number", min: 6, max: 30 },
+    background: { type: "color" },
+    mat: { type: "color" },
+    size: { type: "number", min: 0.6, max: 0.95 },
+    tilt: { type: "number", min: -6, max: 6 },
   },
   portrait_reflection: {
     background: { type: "color" },

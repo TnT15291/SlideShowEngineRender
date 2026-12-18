@@ -35,7 +35,8 @@ test("tilt_shift normalizes defaults and compiles a native masked blur graph", (
   assert.deepEqual(value.config, { focusY: 0.5, bandHeight: 0.22, blur: 14 });
   assert.equal(value.implemented, true);
   assert.match(value.graph, /gblur=sigma=14\.00/);
-  assert.match(value.graph, /maskedmerge/);
+  assert.match(value.graph, /\[ts_sharp\]\[ts_mask\]alphamerge\[ts_focus\];\[ts_blur\]\[ts_focus\]overlay/);
+  assert.doesNotMatch(value.graph, /maskedmerge/, "maskedmerge negotiated the gray mask's format for all inputs");
 });
 
 test("tiltShift controls are rejected on unrelated effects", () => {
@@ -162,4 +163,28 @@ test("mirror_split does not place its seam through a detected face", () => {
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /vignette=/);
   assert.doesNotMatch(result.stdout, /hstack=inputs=2/);
+});
+
+// The graph tests above all passed while every tilt_shift rendered black and white:
+// maskedmerge negotiated the gray mask's pixel format for the photo too. Only running
+// the graph shows that, so this one does: colour bars in, colour must come out.
+test("tilt_shift keeps the photo's colour, full-bleed and as a print", () => {
+  const ffmpeg = process.env.FFMPEG_PATH || "ffmpeg";
+  const result = runTs(`
+    import { buildSlideArgs } from "./src/buildFfmpegCommand.ts";
+    const at = (rendererParams) => ({ type: "render_slide", slideId: "t", renderer: "ffmpeg", rendererAssets: [], input: "x.jpg",
+      layers: [], output: "o.mp4", duration: 1, easing: "gentle", autoPortrait: false, transition: { type: "none", duration: 0 },
+      captions: [], width: 640, height: 360, fps: 25, quality: "draft", effect: "tilt_shift", requestedEffect: "tilt_shift",
+      srcWidth: 640, srcHeight: 360, focusX: 0.5, focusY: 0.5, tiltShift: { focusY: 0.5, bandHeight: 0.22, blur: 14 }, rendererParams });
+    const graph = (step) => { const a = buildSlideArgs(step); return a[a.indexOf("-vf") + 1]; };
+    console.log(JSON.stringify([graph(at({})), graph(at({ background: "#C8B496", tilt: 2 }))]));
+  `);
+  assert.equal(result.status, 0, result.stderr);
+  for (const graph of JSON.parse(result.stdout.trim())) {
+    const run = spawnSync(ffmpeg, ["-hide_banner", "-f", "lavfi", "-i", "testsrc2=s=640x360:d=0.2",
+      "-vf", `${graph},signalstats,metadata=print:key=lavfi.signalstats.SATAVG`, "-frames:v", "1", "-f", "null", "-"], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    const saturation = Number(/SATAVG=([\d.]+)/.exec(run.stderr)?.[1]);
+    assert.ok(saturation > 40, `tilt_shift drained the colour (SATAVG ${saturation}) from: ${graph.slice(0, 80)}…`);
+  }
 });

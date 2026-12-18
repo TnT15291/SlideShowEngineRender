@@ -150,6 +150,10 @@ công thức nhận cùng một ảnh thì ra cùng một khung (0.995 và 0.93)
 | `moving_background_echo` | `tone` `light\|dark` | nền mờ phía sau sáng (mặc định) hay tối |
 | `tilt_shift` | `axis` `horizontal\|vertical` | dải nét nằm ngang (mặc định) hay đứng thành cột quanh cặp đôi |
 | | `blur` 6–30 | độ mờ phần ngoài dải nét (mặc định 14) |
+| | `background` `#rrggbb` | bật kiểu **ảnh in**: khung đã làm mờ thu nhỏ thành ảnh có viền giấy, đổ bóng, đặt trên trang màu này |
+| | `mat` `#rrggbb` | màu viền giấy của ảnh in (mặc định `#FFFDFC`) |
+| | `size` 0.6–0.95 | cỡ ảnh in so với khung (mặc định 0.8) |
+| | `tilt` −6–6 | nghiêng ảnh in theo độ (mặc định 0) |
 | `portrait_reflection` | `background` `#rrggbb` | phông trơn kiểu studio, sàn tối hơn 10%, thay cho nền ảnh mờ |
 | `photo_strip_up` | `position` `left\|center\|right` | dải dọc nằm bên nào (mặc định: giữa) |
 | `photo_strip_left`, `photo_strip_right` | `align` `top\|center\|bottom` | dải ngang nằm cao hay thấp (mặc định: giữa) |
@@ -184,7 +188,9 @@ khung nền mờ (0.991). Giờ renderer giữ phần không cần cắt:
 - `dream_glow`, `prism_split`, `spotlight_focus`: lớp sáng/tách màu/đèn rọi phủ lên khung nền mờ.
 - `mirror_split`: ảnh dọc hoặc vuông thành cặp đôi gương soi (ảnh và ảnh lật, mỗi bên nửa khung,
   giữ trọn bề ngang ảnh). Ảnh ngang bị đổi vì mặt thì dùng đèn rọi, như khi đường gương cắt qua mặt.
-- `tilt_shift` giữ khung nền mờ trơn.
+- `tilt_shift` có `params.background` (kiểu ảnh in): ảnh in không cần cắt, nên được in **nguyên ảnh**
+  đúng tỷ lệ gốc, có dải nét đặt theo mặt, thay vì rơi về khung nền mờ. Không có `background` thì
+  giữ khung nền mờ trơn như cũ.
 Ảnh recipe tự chọn `portrait_blur_background` thì không đổi.
 
 **Look có thể thay `panels` của layout** (`layoutOverrides.panels`). `full_bleed_quote` có

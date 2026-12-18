@@ -57,7 +57,9 @@ function cacheKey(step: RenderSlideStep): string {
     //      tilt_shift reads params.axis/blur
     //   6: photo_strip_* read params (mat/background/size/tilt/align); a portrait rerouted
     //      off dream_glow/prism_split/spotlight_focus/mirror_split keeps that effect
-    cacheVersion: 6,
+    //   7: tilt_shift reads params.background/mat/size/tilt and lays the frame out as a print
+    //   8: tilt_shift keeps the photo's colour (it rendered every frame black and white)
+    cacheVersion: 8,
     ...(step.renderer === "blender" ? { rendererRevision: 4 } : {}),
     renderer: step.renderer, template: step.rendererTemplate, params: step.rendererParams,
     // The focal point is an input, not a derivative of the file: re-analysing a photo moves

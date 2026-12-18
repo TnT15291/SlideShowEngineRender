@@ -197,53 +197,115 @@ export function tiltParams(step: RenderSlideStep): { axis: TiltAxis; blur?: numb
   return { axis, ...(blur !== undefined ? { blur } : {}) };
 }
 
-function tiltShiftFilter(step: RenderSlideStep): string {
-  const { width: w, height: h, fps } = step;
+export type TiltPrint = { background: string; mat: string; size: number; tilt: number };
+
+/** tilt_shift's PRINT presentation: the tilt-shifted frame shrunk to a matted print, laid a
+ *  little askew on a coloured page with a soft shadow under it. Two recipes that pick the
+ *  same photo for this beat otherwise render the same full-bleed frame and differ only in
+ *  where the sharp band runs. `background` is the switch: without it there is no print and
+ *  the filter is byte-for-byte the full-bleed one. Read leniently, like tiltParams. */
+export function tiltPrintParams(step: RenderSlideStep): TiltPrint | undefined {
+  const raw = step.rendererParams || {};
+  const hex = (value: unknown) =>
+    typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? `0x${value.slice(1).toLowerCase()}` : undefined;
+  const num = (value: unknown, min: number, max: number, fallback: number) =>
+    typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+  const background = hex(raw.background);
+  if (!background) return undefined;
+  return { background, mat: hex(raw.mat) ?? "0xfffdfc", size: num(raw.size, 0.6, 0.95, 0.8), tilt: num(raw.tilt, -6, 6, 0) };
+}
+
+/** The print, appended to a chain that ends on the tilt-shifted photo (any size). The card is
+ *  scaled to cardW x cardH, matted, turned, shadowed and laid centred on a w x h page. */
+function tiltPrintPost(print: TiltPrint, w: number, h: number, cardW: number, cardH: number): string {
+  const even = (n: number) => 2 * Math.round(n / 2);
+  const border = even(Math.max(12, Math.min(cardW, cardH) * 0.035));
+  const radians = ((print.tilt * Math.PI) / 180).toFixed(5);
+  const rotate = print.tilt
+    ? `,rotate=${radians}:ow=rotw(${radians}):oh=roth(${radians}):c=none`
+    : "";
+  const drop = Math.max(6, Math.round(h * 0.012));
+  return (
+    `,split=2[tp_card][tp_wall];` +
+    `[tp_wall]scale=${w}:${h},setsar=1,drawbox=x=0:y=0:w=iw:h=ih:color=${print.background}@1:t=fill[tp_page];` +
+    `[tp_card]scale=${cardW}:${cardH},pad=${cardW + 2 * border}:${cardH + 2 * border}:${border}:${border}:color=${print.mat},` +
+    `format=rgba${rotate},split=2[tp_print][tp_shadow_src];` +
+    `[tp_shadow_src]colorchannelmixer=rr=0:rg=0:rb=0:gr=0:gg=0:gb=0:br=0:bg=0:bb=0:aa=0.32,gblur=sigma=${drop * 2}[tp_shadow];` +
+    `[tp_page][tp_shadow]overlay=x=(W-w)/2+${drop}:y=(H-h)/2+${Math.round(drop * 1.4)}[tp_shadowed];` +
+    `[tp_shadowed][tp_print]overlay=x=(W-w)/2:y=(H-h)/2`
+  );
+}
+
+/** The sharp band over a blurred copy, for a frame already fw x fh. Face/focus ratios are
+ *  read against that frame, so it serves the full-bleed crop and an uncropped print alike. */
+function tiltBand(step: RenderSlideStep, fw: number, fh: number): string {
   const config = step.tiltShift ?? { focusY: 0.5, bandHeight: 0.22, blur: 14 };
   const tilt = tiltParams(step);
   const blur = tilt.blur ?? config.blur;
+  let expr: string;
   if (tilt.axis === "vertical") {
     // A standing column instead of a lying band: sharp around the couple's x, the sides
     // melting away. Same face rule as the horizontal band, turned on its side.
     const focusRatio = clamp01(step.faceBox ? step.faceBox.x + step.faceBox.width / 2 : step.focusX ?? 0.5);
     const faceBand = step.faceBox ? Math.min(0.65, step.faceBox.width + FACE_CROP_MARGIN * 2) : 0;
     const band = Math.max(config.bandHeight, faceBand);
-    const focusX = Math.round(focusRatio * w);
-    const half = Math.max(1, Math.round((band * w) / 2));
+    const focusX = Math.round(focusRatio * fw);
+    const half = Math.max(1, Math.round((band * fw) / 2));
     const feather = Math.max(12, Math.round(half * 0.65));
-    const expr = `255*clip((${half + feather}-abs(X-${focusX}))/${feather},0,1)`;
-    return (
-      `${coverFilter(step)},split=3[ts_sharp][ts_blur_src][ts_mask_src];` +
-      `[ts_blur_src]gblur=sigma=${blur.toFixed(2)}[ts_blur];` +
-      `[ts_mask_src]format=gray,geq=lum='${expr}'[ts_mask];` +
-      `[ts_blur][ts_sharp][ts_mask]maskedmerge,fps=${fps},format=yuv420p`
-    );
+    expr = `255*clip((${half + feather}-abs(X-${focusX}))/${feather},0,1)`;
+  } else {
+    // A fixed centre band blurred the eyes whenever the subjects stood above or below
+    // mid-frame. Prefer the detected face-group centre, then the analyzer's focal point;
+    // the authored/default focus remains the fallback for photos with no subject data.
+    const detectedFaceY = step.faceBox
+      ? step.faceBox.y + step.faceBox.height / 2
+      : undefined;
+    const focusRatio = clamp01(detectedFaceY ?? step.focusY ?? config.focusY);
+    // Keep the complete detected face group inside the sharp core. The same margin used
+    // by face-safe cropping absorbs detector jitter and a little hair/chin breathing room.
+    const faceBand = step.faceBox
+      ? Math.min(0.65, step.faceBox.height + FACE_CROP_MARGIN * 2)
+      : 0;
+    const bandHeight = Math.max(config.bandHeight, faceBand);
+    const focusY = Math.round(focusRatio * fh);
+    const halfBand = Math.max(1, Math.round((bandHeight * fh) / 2));
+    const feather = Math.max(12, Math.round(halfBand * 0.65));
+    const outer = halfBand + feather;
+    expr = `255*clip((${outer}-abs(Y-${focusY}))/${feather},0,1)`;
   }
-  // A fixed centre band blurred the eyes whenever the subjects stood above or below
-  // mid-frame. Prefer the detected face-group centre, then the analyzer's focal point;
-  // the authored/default focus remains the fallback for photos with no subject data.
-  const detectedFaceY = step.faceBox
-    ? step.faceBox.y + step.faceBox.height / 2
-    : undefined;
-  const focusRatio = clamp01(detectedFaceY ?? step.focusY ?? config.focusY);
-  // Keep the complete detected face group inside the sharp core. The same margin used
-  // by face-safe cropping absorbs detector jitter and a little hair/chin breathing room.
-  const faceBand = step.faceBox
-    ? Math.min(0.65, step.faceBox.height + FACE_CROP_MARGIN * 2)
-    : 0;
-  const bandHeight = Math.max(config.bandHeight, faceBand);
-  const focusY = Math.round(focusRatio * h);
-  const halfBand = Math.max(1, Math.round((bandHeight * h) / 2));
-  const feather = Math.max(12, Math.round(halfBand * 0.65));
-  const outer = halfBand + feather;
-  const maskExpr = `255*clip((${outer}-abs(Y-${focusY}))/${feather},0,1)`;
-
   return (
-    `${coverFilter(step)},split=3[ts_sharp][ts_blur_src][ts_mask_src];` +
+    `format=yuv420p,split=3[ts_sharp][ts_blur_src][ts_mask_src];` +
     `[ts_blur_src]gblur=sigma=${blur.toFixed(2)}[ts_blur];` +
-    `[ts_mask_src]format=gray,geq=lum='${maskExpr}'[ts_mask];` +
-    `[ts_blur][ts_sharp][ts_mask]maskedmerge,fps=${fps},format=yuv420p`
+    `[ts_mask_src]format=gray,geq=lum='${expr}'[ts_mask];` +
+    // Every tilt_shift ever rendered came out black and white (the recipe's warm grade then
+    // read it as sepia). split hands all three branches ONE format, and with a scale ahead of
+    // it free to emit anything, the mask branch's format=gray won for the photo too. Pin the
+    // colour format before the split, and merge with alphamerge + overlay: maskedmerge wants
+    // the mask in the photo's own format, which would mix chroma by a neutral 128 mask.
+    `[ts_sharp][ts_mask]alphamerge[ts_focus];[ts_blur][ts_focus]overlay`
   );
+}
+
+function tiltShiftFilter(step: RenderSlideStep): string {
+  const { width: w, height: h, fps } = step;
+  const print = tiltPrintParams(step);
+  const even = (n: number) => 2 * Math.round(n / 2);
+  const post = print ? tiltPrintPost(print, w, h, even(w * print.size), even(h * print.size)) : "";
+  return `${coverFilter(step)},${tiltBand(step, w, h)}${post},fps=${fps},format=yuv420p`;
+}
+
+/** A print needs no crop, so a photo taken off tilt_shift because the 16:9 crop would cost
+ *  it (a portrait, a face near the edge) is printed whole, at its own shape, band and all,
+ *  instead of falling back to the plain blur-background frame. */
+function tiltPrintWhole(step: RenderSlideStep, print: TiltPrint): string {
+  const { width: w, height: h, fps } = step;
+  const even = (n: number) => 2 * Math.round(n / 2);
+  const aspect = (step.srcWidth as number) / (step.srcHeight as number);
+  const boxW = w * print.size;
+  const boxH = h * print.size;
+  const cardW = even(Math.min(boxW, boxH * aspect));
+  const cardH = even(cardW / aspect);
+  return `scale=${cardW}:${cardH},setsar=1,${tiltBand(step, cardW, cardH)}${tiltPrintPost(print, w, h, cardW, cardH)},fps=${fps},format=yuv420p`;
 }
 
 // Whole-slide static effects (no zoompan motion) used dead-centre `crop=w:h` here even
@@ -474,6 +536,8 @@ export function portraitRerouteFilter(step: RenderSlideStep): string {
   const asked = step.autoPortrait ? step.requestedEffect : undefined;
   const upright = !!step.srcWidth && !!step.srcHeight && step.srcWidth <= step.srcHeight;
   if (asked === "mirror_split" && upright) return mirrorDiptychFilter(step);
+  const print = asked === "tilt_shift" && step.srcWidth && step.srcHeight ? tiltPrintParams(step) : undefined;
+  if (print) return tiltPrintWhole(step, print);
   const framed = portraitBlurFilter(w, h, fps);
   switch (asked) {
     case "dream_glow":

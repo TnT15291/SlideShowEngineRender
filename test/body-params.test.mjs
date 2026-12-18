@@ -125,3 +125,68 @@ test("dream_glow, prism_split and spotlight_focus on a landscape are the filters
   assert.ok(out[1].endsWith(",rgbashift=rh=7:bh=-7:edge=smear,eq=contrast=1.04:saturation=1.08,fps=30,format=yuv420p"));
   assert.ok(out[2].endsWith(",vignette=angle=PI/3:x0=w/2:y0=h*0.46:aspect=1920/1080,eq=contrast=1.06:saturation=0.96,fps=30,format=yuv420p"));
 });
+
+// tilt_shift drew the photo full-bleed whatever the recipe said, so garden-botanical and
+// garden-diary, given the same photo for their detail beat, rendered one frame (SSIM 0.955)
+// that differed only in which way the sharp band ran.
+test("tilt_shift: params.background lays the frame out as a matted print; without it nothing moves", () => {
+  const out = runTs(`
+    import { buildSlideArgs } from "./src/buildFfmpegCommand.ts";
+    const at = (rendererParams) => ({ ...${STRIP}, inputs: undefined, effect: "tilt_shift", requestedEffect: "tilt_shift",
+      srcWidth: 4896, srcHeight: 3264, focusX: 0.5, focusY: 0.5, tiltShift: { focusY: 0.5, bandHeight: 0.22, blur: 14 }, rendererParams });
+    const graph = (step) => { const a = buildSlideArgs(step); return a[a.indexOf("-vf") + 1]; };
+    console.log(JSON.stringify({
+      base: graph(at({})),
+      matOnly: graph(at({ mat: "#FFFFFF", size: 0.7, tilt: 3 })),
+      print: graph(at({ background: "#C8B496", mat: "#FFFDFC", size: 0.8, tilt: 2.5 })),
+      flat: graph(at({ background: "#C8B496" })),
+      column: graph(at({ axis: "vertical", background: "#1C2B30", size: 2, tilt: -40 })),
+      bad: graph(at({ background: "kraft" })),
+    }));
+  `);
+  assert.match(out.base, /\[ts_blur\]\[ts_focus\]overlay,fps=30,format=yuv420p$/, "no params: the full-bleed graph, unchanged");
+  assert.equal(out.matOnly, out.base, "mat/size/tilt without a background is no print");
+  assert.equal(out.bad, out.base, "a background that is not #rrggbb is no background");
+
+  assert.match(out.print, /\[ts_blur\]\[ts_focus\]overlay,split=2\[tp_card\]\[tp_wall\]/);
+  assert.match(out.print, /drawbox=x=0:y=0:w=iw:h=ih:color=0xc8b496@1:t=fill/);
+  assert.match(out.print, /scale=1536:864,pad=1596:924:30:30:color=0xfffdfc/, "0.8 of 1920x1080 inside a mat");
+  assert.match(out.print, /rotate=0\.04363:ow=rotw\(0\.04363\)/);
+  assert.match(out.print, /overlay=x=\(W-w\)\/2:y=\(H-h\)\/2,fps=30,format=yuv420p$/);
+  assert.doesNotMatch(out.flat, /rotate=/, "tilt 0 draws the print square");
+  assert.match(out.flat, /scale=1536:864/, "size defaults to 0.8");
+
+  assert.match(out.column, /abs\(X-960\)/, "the print keeps the authored band");
+  assert.match(out.column, /scale=1824:1026/, "size is clamped to 0.95");
+  assert.match(out.column, /rotate=-0\.10472/, "tilt is clamped to -6 degrees");
+});
+
+test("tilt_shift print params are held to EFFECT_PARAMS by the lint", () => {
+  assert.deepEqual(effectParamErrors("tilt_shift", { background: "#C8B496", mat: "#FFFDFC", size: 0.8, tilt: 2.5 }), []);
+  assert.match(effectParamErrors("tilt_shift", { background: "kraft" }).join(), /background/);
+  assert.match(effectParamErrors("tilt_shift", { size: 1 }).join(), /size/);
+  assert.match(effectParamErrors("tilt_shift", { tilt: 9 }).join(), /tilt/);
+});
+
+test("tilt_shift print: a photo rerouted off the crop is printed whole at its own shape, not dropped to the blur frame", () => {
+  const out = runTs(`
+    import { buildSlideArgs } from "./src/buildFfmpegCommand.ts";
+    const at = (srcWidth, srcHeight, rendererParams) => ({ ...${STRIP}, inputs: undefined, effect: "portrait_blur_background",
+      requestedEffect: "tilt_shift", autoPortrait: true, srcWidth, srcHeight, focusX: 0.5, focusY: 0.5,
+      faceBox: { x: 0.4, y: 0.2, width: 0.2, height: 0.2 }, tiltShift: { focusY: 0.5, bandHeight: 0.22, blur: 14 }, rendererParams });
+    const graph = (step) => { const a = buildSlideArgs(step); return a[a.indexOf("-vf") + 1]; };
+    console.log(JSON.stringify({
+      landscape: graph(at(4896, 3264, { background: "#C8B496", size: 0.8, tilt: 2.5 })),
+      upright: graph(at(3264, 4896, { background: "#C8B496", size: 0.8 })),
+      plain: graph(at(3264, 4896, {})),
+    }));
+  `);
+  // 3:2 inside 1536x864: height-bound, 1296x864, no crop anywhere before the band.
+  assert.match(out.landscape, /^scale=1296:864,setsar=1,format=yuv420p,split=3\[ts_sharp\]/);
+  assert.doesNotMatch(out.landscape, /crop=/);
+  assert.match(out.landscape, /abs\(Y-259\)/, "the band sits on the face, read against the print");
+  assert.match(out.landscape, /color=0xc8b496@1/);
+  assert.match(out.upright, /^scale=576:864,setsar=1,/, "a portrait prints upright");
+  assert.match(out.plain, /^split\[bg\]\[fg\]/, "no background, no print: the blur frame as before");
+  assert.doesNotMatch(out.plain, /alphamerge/);
+});

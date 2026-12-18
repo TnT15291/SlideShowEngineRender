@@ -530,6 +530,7 @@
     {
       "id": "s06b_detail",
       "effect": "tilt_shift",
+      "params": { "background": "#C8B496", "mat": "#FFFDFC", "size": 0.8, "tilt": 2.5 },
       "signature": true,
       "durationRole": "normal",
       "transitionRole": "default",
